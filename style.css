@@ -1,0 +1,30 @@
+*{box-sizing:border-box}
+body{margin:0;background:#f5f8f5;color:#143c33;font:16px system-ui,sans-serif}
+main{max-width:900px;margin:auto;padding:28px 20px}
+header,.row,section{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.brand{display:grid;gap:2px}.brand b{letter-spacing:5px;font-size:23px}
+small,p{font-size:13px;color:#547068;overflow-wrap:anywhere}
+button,input{font:inherit;color:inherit;border:1px solid #dbe6de;border-radius:14px;background:white;padding:12px;cursor:pointer;max-width:100%}
+button:hover{background:#e2f6ed}button:active{transform:scale(.98)}
+#login{color:#075744;font-size:14px;font-weight:600}
+section{margin-top:24px;background:linear-gradient(105deg,#063e32,#08735a);color:white;border-radius:24px;overflow:hidden;position:relative;padding:38px 32px}
+section div{z-index:1}section svg{width:180px;position:absolute;right:14px}
+#today{color:#cdf1de;font-size:15px}
+h1{margin:6px 0 0;font-size:34px;letter-spacing:-1px}
+h2{font-size:20px;margin:25px 0 14px}
+nav{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+nav button{display:grid;gap:16px;justify-items:start;align-content:center;text-align:left;padding:22px;font-weight:600;box-shadow:0 4px 12px #183a2d04}
+nav button:last-child{grid-column:1/-1;display:flex;align-items:center}
+nav svg{width:48px;height:48px;padding:11px;border-radius:15px;background:#e1f6eb;color:#087353}
+nav button:nth-child(3n+2) svg{background:#fff2d6;color:#90601a}
+nav button:nth-child(3n) svg{background:#e5effd;color:#315986}
+article{padding:16px;background:white;border-radius:18px;margin:12px 0;overflow-wrap:anywhere}
+article button{min-width:46px}.num{flex:1;font-size:34px;font-weight:bold;border:0;color:#087353}
+article:fullscreen{display:flex;flex-direction:column;justify-content:center;margin:0}article:fullscreen .num{height:70vh;font-size:55px}
+[hidden]{display:none!important}
+@media(max-width:620px){
+main{padding:20px 14px}.brand b{font-size:19px}small{font-size:10px}#login{padding:11px 8px;font-size:12px}
+nav{grid-template-columns:repeat(2,1fr);gap:10px}nav button{font-size:14px;padding:14px;gap:10px}
+section{padding:28px 16px;margin-top:18px}section svg{width:24%;right:1%}h1{font-size:clamp(19px,5.8vw,28px)}#today{font-size:13px}
+.row{flex-wrap:wrap}input{max-width:175px}
+}
