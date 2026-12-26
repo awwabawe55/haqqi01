@@ -87,8 +87,14 @@ names[5]='Catatan Kegiatan Harian'
 names.push('Statistik','Pengaturan')
 icons.push('M3 3v18h18M8 16v-5m5 5V5m5 11V8','M3 6h7m4 0h7M3 18h11m4 0h3M3 12h3m4 0h11M10 4h4v4h-4zM6 10h4v4H6zM14 16h4v4h-4z')
 const pages=['tasbih','ngaji','ibadah','keuangan','hutang','kegiatan','checklist','note','statistik','pengaturan']
+names.splice(8,0,'Perawatan Motor')
+pages.splice(8,0,'motor')
+icons.splice(8,0,'M9 16a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0 M22 16a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0 M5.5 16 10 9h5l-4 7H5.5 M18.5 16 14 5h-3 M10 9H5')
+names.splice(9,0,'Target')
+pages.splice(9,0,'target')
+icons.splice(9,0,'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M18 12a6 6 0 1 1-12 0 6 6 0 1 1 12 0 M14 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0')
 const layout=document.createElement('style')
-layout.textContent='#grid{grid-template-columns:repeat(5,minmax(0,1fr))}#grid button:last-child{display:grid;grid-column:auto;justify-content:normal}#grid button{overflow-wrap:anywhere;min-width:0}@media(max-width:840px){#grid{grid-template-columns:repeat(2,minmax(0,1fr))}}'
+layout.textContent='#grid{grid-template-columns:repeat(4,minmax(0,1fr))}#grid button:last-child{display:grid;grid-column:auto;justify-content:normal}#grid button{overflow-wrap:anywhere;min-width:0}@media(max-width:840px){#grid{grid-template-columns:repeat(2,minmax(0,1fr))}}'
 document.head.append(layout)
 names.forEach((n,i)=>btn(el('grid'),n,()=>show(i)).insertAdjacentHTML('afterbegin','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="'+icons[i]+'"/></svg>'))
 function show(i){
