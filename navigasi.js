@@ -8,8 +8,8 @@ export function navigasi(names,icons,go,back){
  body #list{bottom:var(--navH);max-height:none}
  #hqBar{position:fixed;inset:auto 0 calc(13.5px + env(safe-area-inset-bottom,0px));z-index:90;height:17px;align-items:center;background:transparent;border:0;display:flex;justify-content:center;padding:0}
  #hqBar button,#hqMenus button{color:var(--navFg);background:transparent;border:none;display:grid;place-items:center;touch-action:manipulation;transform:none}
- #hqBar button{width:min(30%,132px);height:44px;padding:0;animation:none;transition:none;-webkit-tap-highlight-color:transparent}
- #hqBar button svg{width:15px;height:15px;stroke-width:2;stroke:var(--navFg)}
+ #hqBar button{width:min(30%,132px);height:44px;padding:0;box-shadow:none;border-radius:0;animation:none;transition:none;-webkit-tap-highlight-color:transparent}
+ #hqBar button svg{width:15px;height:15px;padding:0;background:transparent;border-radius:0;display:block;stroke-width:2;stroke:var(--navFg)}
 
  #hqBar button:disabled{opacity:.35;cursor:default}
  #hqMenus button:hover,#hqMenus [aria-current=page]{background:var(--navSoft)}
@@ -21,8 +21,8 @@ export function navigasi(names,icons,go,back){
  #hqMenus header button{font-size:24px;padding:0;width:42px;height:42px}
  `
  document.head.append(style)
- const bar=document.createElement('nav'),panel=document.createElement('dialog')
- bar.id='hqBar';bar.setAttribute('aria-label','Navigasi utama')
+ const bar=document.createElement('div'),panel=document.createElement('dialog')
+ bar.id='hqBar';bar.setAttribute('role','navigation');bar.setAttribute('aria-label','Navigasi utama')
  panel.id='hqMenus';panel.setAttribute('aria-label','Semua menu')
  panel.innerHTML='<header><strong>Semua menu</strong><button aria-label="Tutup">×</button></header><div></div>'
  document.body.append(bar,panel)
