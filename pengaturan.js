@@ -1,3 +1,4 @@
+import {updatePanel} from './pembaruan.js'
 import {mount,add,btn,box,form} from './inti.js'
 import {accountFields} from './keuangan.js'
 export function render(ctx){return mount(ctx,['preferensi'],({root,data,save})=>{
@@ -17,5 +18,5 @@ export function render(ctx){return mount(ctx,['preferensi'],({root,data,save})=>
  })
  function label(){local.textContent=document.documentElement.dataset.theme==='gelap'?'Gunakan tema terang':'Gunakan tema gelap'}
  label()
- add(root,'p','HAQQI 4.0 · Buka Statistik untuk mengunduh rekap tahunan.')
+ updatePanel(box(root,'Pembaruan HAQQI'))
 })}

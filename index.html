@@ -5,11 +5,29 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#064c3b">
 <title>HAQQI · Personal Life Management</title>
-<link rel="stylesheet" href="./style.css?v=4">
-<script type="importmap">{"imports":{"./inti.js":"./inti.js?v=4.4"}}</script>
-<link rel="modulepreload" href="./dashboard.js?v=4.4">
-<link rel="modulepreload" href="./cepat.js?v=4.4">
-<link rel="modulepreload" href="./firebase.js?v=4.4">
+<meta name="haqqi-version" content="4.5">
+<script>
+const release=document.querySelector('meta[name="haqqi-version"]').content
+const url=new URL(location.href)
+const refreshKey=url.searchParams.get('fresh')
+const suffix='?v='+release+(/^\d{13}$/.test(refreshKey)?'&fresh='+refreshKey:'')
+if(refreshKey){url.searchParams.delete('fresh');history.replaceState(null,'',url)}
+const imports={}
+for(const name of 'dashboard cepat firebase inti pembaruan tasbih ngaji ibadah keuangan hutang kegiatan checklist note motor target statistik pengaturan daftar ekspor'.split(' ')){
+ const path='./'+name+'.js'
+ for(const old of ['','?v=4','?v=4.4'])imports[path+old]=path+suffix
+}
+const map=document.createElement('script')
+map.type='importmap'
+map.textContent=JSON.stringify({imports})
+document.head.append(map)
+function resource(rel,path){
+ const link=document.createElement('link')
+ link.rel=rel;link.href=path+suffix;document.head.append(link)
+}
+resource('stylesheet','./style.css')
+for(const key of ['dashboard','cepat','firebase','inti'])resource('modulepreload','./'+key+'.js')
+</script>
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js">
@@ -21,9 +39,12 @@
 <button id="login">Masuk dengan Google</button></header>
 <section><span id="today"></span></section>
 <p id="msg" role="status"></p>
-<div id="home"><h2>Menu utama</h2><nav id="grid" aria-label="Menu utama"></nav></div>
+<div id="home"><button hidden id="updateHaqqi" class="primary"></button><h2>Menu utama</h2><nav id="grid" aria-label="Menu utama"></nav></div>
 <div id="panel" hidden><div class="row"><button id="back">← Beranda</button><input type="date" id="day" aria-label="Tanggal rekap"></div><h2 id="title"></h2><div id="list"></div><button id="add">＋ Tambah dzikir</button></div>
 <noscript>Aktifkan JavaScript untuk membuka menu.</noscript>
 </main>
-<script type="module" src="./dashboard.js?v=4.4"></script>
+<script type="module">
+import './pembaruan.js'
+import './dashboard.js'
+</script>
 </body></html>

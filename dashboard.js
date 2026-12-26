@@ -125,7 +125,7 @@ function warm(){
   if(!queue.length)return
   const link=document.createElement('link')
   link.rel='modulepreload'
-  link.href='./'+queue.shift()+'.js?v=4'
+  link.href='./'+queue.shift()+'.js'+suffix
   link.fetchPriority='low'
   document.head.append(link)
   setTimeout(step,180)
