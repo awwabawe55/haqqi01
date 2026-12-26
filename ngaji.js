@@ -25,7 +25,9 @@ export function render(ctx){return mount(ctx,['ngaji','preferensi'],({root,data,
  if(d<base.date){add(root,'p','Pencatatan dimulai '+fmt(base.date));return}
  metrics(root,[['Jumlah halaman',cur?.pages||0],['Selisih juz',cur?.juzDiff||0],['Target '+target+' halaman',Math.round((cur?.pages||0)*100/target)+'%']])
  const b=box(root,'Posisi bacaan')
- table(b,['Posisi',prev===base?'Awal · '+fmt(base.date):fmt(prev.id),fmt(d)],['ayat','surah','juz','hal'].map((k,i)=>[['Ayat','Surah','Juz','Halaman'][i],prev[k]??'—',cur?.[k]??'—']))
+ const previous=prev===base?[]:[prev]
+ table(b,['Posisi',...previous.map(x=>fmt(x.id)),fmt(d)],
+  ['ayat','surah','juz','hal'].map((k,i)=>[['Ayat','Surah','Juz','Halaman'][i],...previous.map(x=>x[k]??'—'),cur?.[k]??'—']))
  add(b,'p','Perbarui posisi terakhir setiap selesai membaca. Selisih dihitung dari hari tercatat sebelumnya. Setelah halaman 604, lanjutkan dari halaman 1.')
  const a=row(b)
  btn(a,cur?'Perbarui bacaan':'＋ Catat bacaan',()=>form(fmt(d),[
