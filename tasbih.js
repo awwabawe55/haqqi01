@@ -1,5 +1,4 @@
-// HAQQI Tasbih 3.0 — existing documents: users/{uid}/tasbih/{id}
-const colors=['#485e91','#2759a2','#934a20','#754492']
+// HAQQI Tasbih 3.1 — existing documents: users/{uid}/tasbih/{id}
 const pad=n=>String(n).padStart(2,'0')
 function element(parent,tag,text='',cls=''){
  const e=document.createElement(tag);e.textContent=text;e.className=cls;parent.append(e);return e
@@ -19,15 +18,6 @@ const css=`
 #list button{touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none}
 .hqbar{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin:10px 0}
 .hqbar button,.hqt button{font-size:14px;padding:10px}
-#list .hqcard{text-align:center;border:1px solid #dce9e3;border-top:4px solid var(--ink);padding:14px;color:var(--ink)}
-.hqcard h3{margin:3px 0;font-size:21px}
-.hqcard .count{font-size:clamp(26px,9vw,48px);font-weight:700;color:inherit;border:0;width:100%;padding:14px 0;overflow-wrap:anywhere}
-.hqcounter{display:grid;grid-template-columns:46px minmax(0,1fr) 46px;align-items:center}
-.hqcounter button:not(.count){border-radius:50%;padding:0;height:46px;font-size:24px}
-.hqcard progress{display:block;margin:8px auto;width:85%;height:8px;accent-color:var(--ink)}
-#list .focus{position:fixed;inset:0;z-index:100;background:white;border-radius:0;margin:0;display:flex;flex-direction:column;overflow:auto;padding:6vh 16px;touch-action:manipulation;user-select:none}
-.focus .hqcounter{flex:1}.focus .count{height:100%;font-size:clamp(36px,14vw,100px)}
-.focus .count:hover{background:transparent}body:has(.hqcard.focus){overflow:hidden}
 .hqscroll{overflow:auto;max-height:60vh;background:white;border-radius:16px}
 .hqt{border-collapse:separate;border-spacing:0;width:100%;text-align:center;font-size:14px}
 .hqt td,.hqt th{padding:8px;border-bottom:1px solid #e2eee9;min-width:66px;overflow-wrap:anywhere}
@@ -59,9 +49,6 @@ export function render({el,msg,day,user,db,F,date,now,active}){
   const name=field('Nama dzikir',v.nama||'');name.required=true;name.maxLength=80
   const sub=field('Subjudul (opsional)',v.sub||'');sub.maxLength=160
   const target=field('Target harian (opsional)',v.target||'');target.inputMode='numeric'
-  const color=element(element(form,'label','Warna'),'select')
-  ;['Biru klasik','Biru','Oranye','Ungu'].forEach((x,i)=>element(color,'option',x).value=i)
-  color.value=v.color||0
   const bar=element(form,'div','','hqbar')
   button(bar,'Batal',()=>dialog.close()).type='button'
   const save=element(bar,'button','Simpan')
@@ -69,7 +56,7 @@ export function render({el,msg,day,user,db,F,date,now,active}){
    e.preventDefault()
    const t=number(target.value.trim()||'0')
    if(!name.value.trim()||t===null)return alert('Periksa nama dan angka target.')
-   const obj={nama:name.value.trim(),sub:sub.value.trim(),target:t,color:+color.value}
+   const obj={nama:name.value.trim(),sub:sub.value.trim(),target:t}
    save.disabled=true
    try{if(doc)await F.updateDoc(doc.ref,obj);else {const added=await F.addDoc(collection,{...obj,order:Date.now()});if(valid())choose(added.id)};dialog.close()}
    catch{fail();save.disabled=false}
@@ -117,21 +104,21 @@ export function render({el,msg,day,user,db,F,date,now,active}){
  }
  const styles=css+`
  body{overflow:hidden}
- #list{position:fixed;inset:0;z-index:50;background:#f9f8ff;color:#1c1c22;overflow:auto;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);font-family:Arial,sans-serif}
+ #list{position:fixed;inset:0;z-index:50;background:#f5f8f5;color:#143c33;overflow:auto;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);font-family:Arial,sans-serif}
  .tc{height:100%;min-height:300px;max-width:680px;margin:auto;display:flex;flex-direction:column;padding:8px 15px 14px}
- #list .tc button,#list .sheet button{border:0;background:transparent;padding:0;color:var(--blue);min-width:40px;min-height:44px;font-size:24px;border-radius:12px}
+ #list .tc button,#list .sheet button{border:0;background:transparent;padding:0;color:#08735a;min-width:40px;min-height:44px;font-size:24px;border-radius:12px}
  .tbar{display:flex;align-items:center;gap:2px}
  .tname{flex:1;font-size:19px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-left:6px}
- #list .tc .digit{flex:1;font-weight:bold;color:#1b1c20;line-height:1;letter-spacing:-.035em}
- #list .tc .delta{width:100%;background:var(--blue);color:white;border-radius:100px;font-size:42px;font-weight:bold;height:12dvh;margin:4px 0}
+ #list .tc .digit{flex:1;font-weight:bold;color:#063e32;line-height:1;letter-spacing:-.035em}
+ #list .tc .delta{width:100%;background:#08735a;color:white;border-radius:100px;font-size:42px;font-weight:bold;height:12dvh;margin:4px 0}
  #list .tc .minus{height:7dvh;font-size:28px}
- #list .tc button:active{opacity:.65}
+ #list .tc button{opacity:1;transform:none;transition:none;animation:none;font-variant-numeric:tabular-nums;-webkit-tap-highlight-color:transparent}
  .tc small{text-align:center;color:#4e4e57;font-size:13px;margin:9px 0 2px;font-style:italic}
  .shade{position:fixed;inset:0;background:#0009;z-index:4}
- .sheet{position:absolute;inset:0 auto 0 0;width:min(66%,340px);overflow:auto;background:#f6f5fe;border-radius:0 24px 24px 0;padding:18px 12px}
+ .sheet{position:absolute;inset:0 auto 0 0;width:min(66%,340px);overflow:auto;background:#f5f8f5;border-radius:0 24px 24px 0;padding:18px 12px}
  .sheet.right{inset:0 0 0 auto;border-radius:24px 0 0 24px}
  #list .sheet button{display:flex;width:100%;align-items:center;justify-content:space-between;font-size:16px;padding:12px 6px;gap:8px;overflow-wrap:anywhere;text-align:left;color:#21222b;min-height:54px}
- #list .sheet button:hover{background:#e6e9f4}
+ #list .sheet button:hover{background:#e2f6ed}
  .sheet b{color:#535c71;font-weight:400}
  .sheet button:first-child{font-weight:700}
  .hqscroll{margin:12px}
@@ -151,7 +138,10 @@ export function render({el,msg,day,user,db,F,date,now,active}){
   history.set(k,[n+1,n])
   F.updateDoc(doc.ref,{[d]:F.increment(1),changedAt:Date.now()}).catch(fail)
  }
+ let refresh
+ const fmt=new Intl.DateTimeFormat('sv-SE',{dateStyle:'short',timeStyle:'medium',timeZone:'Asia/Jakarta'})
  function paint(){
+  refresh=null
   if(!valid())return
   for(const child of [...root.children])if(child!==dialog||!dialog?.open)child.remove()
   element(root,'style',styles)
@@ -172,10 +162,9 @@ export function render({el,msg,day,user,db,F,date,now,active}){
    button(bar,view==='year'?'Bulanan':'Tahunan',()=>{view=view==='year'?'month':'year';paint()})
    report();return
   }
-  const doc=docs.find(x=>x.id===selected)||docs[0],v=doc.data(),n=v[d]||0,key=d
+  let doc=docs.find(x=>x.id===selected)||docs[0],v=doc.data(),n=v[d]||0,key=d
   selected=doc.id
   const box=element(root,'div','','tc')
-  box.style.setProperty('--blue',colors[v.color]||colors[0])
   const top=element(box,'div','','tbar')
   function icon(text,title,fn){const b=button(top,text,fn);b.title=title;b.setAttribute('aria-label',title)}
   icon('☰','Daftar dzikir',()=>{drawer='left';paint()})
@@ -186,11 +175,30 @@ export function render({el,msg,day,user,db,F,date,now,active}){
   icon('⋮','Pilihan',()=>{drawer='right';paint()})
   if(v.sub||v.target)element(box,'small',[v.sub,v.target?'Target '+v.target:''].filter(Boolean).join(' · '))
   const digit=button(box,n,hit,'digit')
-  digit.style.fontSize='min('+Math.min(36,145/String(n).length)+'vw,34dvh,230px)'
+  const resize=()=>digit.style.fontSize='min('+Math.min(36,145/String(n).length)+'vw,34dvh,230px)'
+  resize()
   button(box,'+',hit,'delta')
   button(box,'−',()=>{roll();if(key===d&&n)setValue(doc,key,n-1,n)},'delta minus')
-  const stamp=v.changedAt?new Date(v.changedAt).toLocaleString('sv-SE',{timeZone:'Asia/Jakarta'}):'—'
-  element(box,'small','Terakhir diubah '+stamp+' WIB')
+  const label=element(box,'small')
+  const stamp=t=>'Terakhir diubah '+(t?fmt.format(t)+' WIB':'—')
+  label.textContent=stamp(v.changedAt)
+  if(!drawer)refresh=()=>{
+   const next=docs.find(x=>x.id===selected)
+   if(!next||key!==d||error||view!=='day'||drawer)return false
+   const data=next.data(),value=data[d]||0
+   if(data.nama!==v.nama||data.target!==v.target||data.sub!==v.sub)return false
+   const old=n
+   if(data.changedAt!==v.changedAt){
+    const text=stamp(data.changedAt)
+    if(text!==label.textContent)label.textContent=text
+   }
+   doc=next;v=data;n=value
+   if(old!==n){
+    digit.textContent=n
+    if(String(old).length!==String(n).length)resize()
+   }
+   return true
+  }
   if(!drawer)return
   const shade=element(root,'div','','shade')
   shade.onclick=e=>{if(e.target===shade){drawer='';paint()}}
@@ -210,14 +218,21 @@ export function render({el,msg,day,user,db,F,date,now,active}){
  }
  function escape(e){if(e.key==='Escape'&&drawer){drawer='';paint()}}
  document.addEventListener('keydown',escape)
- const timer=setInterval(roll,1000)
+ let timer
+ function schedule(){
+  clearTimeout(timer)
+  roll()
+  if(valid())timer=setTimeout(schedule,86400000-(Date.now()+7*3600000)%86400000+5)
+ }
+ schedule()
  const events=['visibilitychange','pageshow','focus']
- for(const event of events)window.addEventListener(event,roll,true)
+ for(const event of events)window.addEventListener(event,schedule,true)
  paint()
  const unsub=F.onSnapshot(collection,s=>{
   loaded=true
   docs=[...s.docs].sort((a,b)=>(a.data().order||0)-(b.data().order||0)||a.id.localeCompare(b.id))
-  roll();paint()
+  if(!valid())return
+  roll();if(!refresh?.())paint()
  },()=>{error='Gagal membaca data. Periksa koneksi dan izin Firestore.';paint()})
- return ()=>{closed=true;clearInterval(timer);unsub();document.removeEventListener('keydown',escape);for(const event of events)window.removeEventListener(event,roll,true);dialog?.remove();el('add').onclick=null}
+ return ()=>{closed=true;clearTimeout(timer);unsub();document.removeEventListener('keydown',escape);for(const event of events)window.removeEventListener(event,schedule,true);dialog?.remove();el('add').onclick=null}
 }
