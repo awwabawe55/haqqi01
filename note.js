@@ -112,6 +112,7 @@ export function render({el,msg,user,db,F}){
  }
  el('login').addEventListener('click',guard,true)
  el('back').addEventListener('click',guard,true)
+ window.addEventListener('haqqi-leave',guard)
  window.addEventListener('beforeunload',leave)
  document.addEventListener('visibilitychange',leave)
  msg('');draw()
@@ -120,5 +121,5 @@ export function render({el,msg,user,db,F}){
   rows=s.docs.map(doc=>({...doc.data(),ref:doc.ref})).sort((a,b)=>Number(b.pinned)-Number(a.pinned)||b.updated-a.updated)
   if(!current)draw()
  },()=>msg('Catatan gagal dimuat. Periksa koneksi dan izin Firestore.'))
- return ()=>{if(!busy)flush();closed=true;stop();el('back').textContent='← Beranda';el('login').removeEventListener('click',guard,true);clearTimeout(timer);el('back').removeEventListener('click',guard,true);window.removeEventListener('beforeunload',leave);document.removeEventListener('visibilitychange',leave)}
+ return ()=>{if(!busy)flush();closed=true;stop();el('back').textContent='← Beranda';el('login').removeEventListener('click',guard,true);clearTimeout(timer);el('back').removeEventListener('click',guard,true);window.removeEventListener('haqqi-leave',guard);window.removeEventListener('beforeunload',leave);document.removeEventListener('visibilitychange',leave)}
 }

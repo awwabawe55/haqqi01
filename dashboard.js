@@ -98,8 +98,40 @@ icons.splice(9,0,'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M18 12a6 6 0 1 1-12 0
 const layout=document.createElement('style')
 layout.textContent='#grid{grid-template-columns:repeat(4,minmax(0,1fr))}#grid button:last-child{display:grid;grid-column:auto;justify-content:normal}#grid button{overflow-wrap:anywhere;min-width:0}@media(max-width:840px){#grid{grid-template-columns:repeat(2,minmax(0,1fr))}}'
 document.head.append(layout)
-names.forEach((n,i)=>btn(el('grid'),n,()=>show(i)).insertAdjacentHTML('afterbegin','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="'+icons[i]+'"/></svg>'))
+names.forEach((n,i)=>btn(el('grid'),n,()=>navigate(i)).insertAdjacentHTML('afterbegin','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="'+icons[i]+'"/></svg>'))
+const homeTitle=document.title
+function route(){
+ const key=location.hash.slice(1).toLowerCase()
+ const i=pages.indexOf(key==='tasbihdigital'?'tasbih':key)
+ if(i<0&&location.hash)history.replaceState(null,'',address(-1))
+ return i
+}
+function address(i){
+ const url=new URL(location.href)
+ url.hash=pages[i]||''
+ return url
+}
+function navigate(i){
+ if(i===mode)return
+ if(i<0&&history.state?.haqqiFromHome){history.back();return}
+ if(i<0)history.replaceState(null,'',address(-1))
+ else history.pushState({haqqiFromHome:mode<0},'',address(i))
+ show(i)
+}
+function followURL(){
+ const i=route()
+ if(i===mode)return
+ const allow=window.dispatchEvent(new Event('haqqi-leave',{cancelable:true}))
+ if(!allow||(document.querySelector('dialog[open]')&&!confirm('Tinggalkan formulir tanpa menyimpan?'))){
+  history.pushState({haqqiFromHome:i<0},'',address(mode))
+  return
+ }
+ show(i)
+}
+window.addEventListener('hashchange',followURL)
 function show(i){
+document.title=i<0?homeTitle:names[i]+' · HAQQI'
+window.scrollTo(0,0)
 const token=++version;stop?.();stop=null;mode=i;el('panel').hidden=i<0;el('home').hidden=i>=0;el('list').replaceChildren();el('title').textContent=names[i]||'';day.hidden=true;el('add').hidden=true
 if(i<0||!user)return msg(user?'Masuk sebagai '+user.email:'Masuk dengan Google untuk mengakses data pribadi.')
 const key=pages[i]
@@ -112,9 +144,10 @@ import('./'+key+'.js?v=4').then(m=>{
  stop=m.render(ctx)
 }).catch(e=>{if(token===version)msg('Gagal membuka '+key+'.js · '+e.message)})
 }
-el('back').onclick=()=>show(-1)
+el('back').onclick=()=>navigate(-1)
+if(location.hash)show(route())
 login.onclick=()=>msg('Firebase sedang dimuat. Coba lagi sebentar.')
-import('./firebase.js?v=4.4').then(m=>m.connect({el,msg,login,ready:(u,fire,store)=>{live?.clear();live=session(fire);user=u;F=live.api;db=store;show(mode);if(u)warm()}})).catch(()=>msg('Periksa file firebase.js.'))
+import('./firebase.js?v=4.4').then(m=>m.connect({el,msg,login,ready:(u,fire,store)=>{live?.clear();live=session(fire);user=u;F=live.api;db=store;show(route());if(u)warm()}})).catch(()=>msg('Periksa file firebase.js.'))
 
 let started=false
 function warm(){
