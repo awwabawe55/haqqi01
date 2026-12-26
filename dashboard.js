@@ -3,9 +3,74 @@ const el=id=>document.getElementById(id),msg=s=>el('msg').textContent=s,day=el('
 const date=()=>new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Jakarta'})
 let version=0;let now=date(),user,auth,A,F,db,stop,mode=-1
 day.value=day.max=now
-function clock(){el('today').textContent=new Date().toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric',timeZone:'Asia/Jakarta'})
-if(now!==date()){day.value=day.max=now=date();}}
-clock();setInterval(clock,1000);document.addEventListener('visibilitychange',clock)
+// Kalender HAQQI, Senin–Ahad dalam WIB.
+const calendar=el('today').closest('section')
+calendar.className='hqWeek'
+calendar.setAttribute('aria-label','Kalender mingguan')
+calendar.innerHTML=`<div class="wkHead"><b aria-live="polite"></b><div>
+<button type="button" aria-label="Pekan sebelumnya">‹</button>
+<button type="button">Hari ini</button>
+<button type="button" aria-label="Pekan berikutnya">›</button>
+</div></div><ol></ol>`
+const skin=document.createElement('style')
+skin.textContent=`
+section.hqWeek{display:block;color:#103f34;background:linear-gradient(110deg,#f1fbf6,#e0f4ec);border:1px solid #cee7dc;border-radius:20px;margin:20px 0 14px;padding:16px 20px;box-shadow:0 4px 16px #05493406}
+.wkHead,.wkHead div{display:flex;align-items:center;justify-content:space-between;gap:5px}
+.wkHead b{font-size:clamp(16px,2.6vw,21px);letter-spacing:-.4px}
+.wkHead div{flex-shrink:0}
+.wkHead button{display:grid;place-items:center;background:#ffffffb8;border:1px solid #cee7dc;border-radius:11px;min-width:36px;height:36px;padding:0 7px;color:#075542;font:22px/1 system-ui;touch-action:manipulation}
+.wkHead button:nth-child(2){font:600 12px system-ui}
+.wkHead button:hover{background:white}
+.hqWeek ol{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));margin:13px 0 0;padding:0;list-style:none}
+.hqWeek li{display:grid;justify-items:center;gap:4px;width:96%;max-width:64px;justify-self:center;padding:10px 0;border-radius:16px;font-size:13px;color:#48695e;font-weight:500}
+.hqWeek time{font-size:22px;font-weight:650;line-height:1.2;color:#103f34;font-variant-numeric:tabular-nums}
+.hqWeek li[aria-current]{background:#08654c;color:white;box-shadow:0 3px 7px #00543820}
+.hqWeek li[aria-current] time{color:white}
+@media(max-width:520px){section.hqWeek{padding:11px 8px;border-radius:16px}.wkHead{padding-left:4px}.wkHead div{gap:3px}.wkHead button{min-width:32px;padding:0 5px}.hqWeek li{font-size:12px;border-radius:12px;padding:9px 0}.hqWeek time{font-size:19px}}
+`
+document.head.append(skin)
+const labels=['Sen','Sel','Rab','Kam','Jum','Sab','Ahd']
+const months='Januari Februari Maret April Mei Juni Juli Agustus September Oktober November Desember'.split(' ')
+const oneDay=86400000
+function weekDates(iso,offset){
+ const a=new Date(iso+'T00:00:00Z')
+ const start=a.getTime()+(offset*7-(a.getUTCDay()+6)%7)*oneDay
+ return labels.map((_,i)=>new Date(start+i*oneDay))
+}
+function heading(dates){
+ const a=dates[0],b=dates[6],x=a.getUTCFullYear(),y=b.getUTCFullYear()
+ const m=months[a.getUTCMonth()],n=months[b.getUTCMonth()]
+ if(m===n)return m+' '+x
+ return m.slice(0,3)+(x!==y?' '+x:'')+' – '+n.slice(0,3)+' '+y
+}
+let offset=0,timer
+function drawWeek(){
+ const dates=weekDates(now,offset)
+ calendar.querySelector('b').textContent=heading(dates)
+ const list=calendar.querySelector('ol')
+ list.replaceChildren()
+ dates.forEach((dt,i)=>{
+  const iso=dt.toISOString().slice(0,10)
+  const cell=document.createElement('li'),num=document.createElement('time')
+  cell.textContent=labels[i];num.dateTime=iso;num.textContent=dt.getUTCDate()
+  cell.title=num.textContent+' '+months[dt.getUTCMonth()]+' '+dt.getUTCFullYear()
+  if(iso===now)cell.setAttribute('aria-current','date')
+  cell.append(num);list.append(cell)
+ })
+}
+calendar.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{
+ offset=i===1?0:offset+i-1
+ drawWeek()
+})
+function clock(){
+ clearTimeout(timer)
+ const current=date()
+ if(current!==now){now=day.max=day.value=current;offset=0;drawWeek()}
+ timer=setTimeout(clock,oneDay-(Date.now()+7*3600000)%oneDay+50)
+}
+drawWeek();clock()
+document.addEventListener('visibilitychange',clock)
+window.addEventListener('pageshow',clock)
 const names=['Tasbih Digital','Catatan Ngaji','Checklist Ibadah','Catatan Keuangan','Catatan Hutang','Kegiatan Harian','Checklist Kegiatan']
 const icons=['M12 5a8 8 0 1 0 .1 0 M12 5V1 M9 1h6 M12 9v4l3 2','M12 6Q6 3 2 5v14q5-2 10 1 5-3 10-1V5q-4-2-10 1v14','M8 4H4v17h16V4h-4 M8 2h8v5H8z M8 13l3 3 5-6','M21 8H3V5l15-3v6 M3 8v13h18V8 M21 12h-6v5h6','M4 7h16l-4-4 M20 17H4l4 4','M3 5h18v16H3z M3 10h18 M8 2v5 M16 2v5 M7 15h5','M2 6l2 2 4-5 M11 6h10 M2 16l2 2 4-5 M11 16h10']
 function btn(parent,text,fn){let b=document.createElement('button');b.textContent=text;b.onclick=fn;parent.append(b);return b}
