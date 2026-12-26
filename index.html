@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#064c3b">
 <title>HAQQI · Personal Life Management</title>
-<meta name="haqqi-version" content="4.9.7">
+<meta name="haqqi-version" content="4.9.8">
 <script>
 const release=document.querySelector('meta[name="haqqi-version"]').content
 const url=new URL(location.href)
@@ -36,7 +36,7 @@ for(const key of ['dashboard','cepat','firebase','inti'])resource('modulepreload
 #grid button svg{background:#e1f6eb;color:#087353}
 #pesan{margin:10px 0 0;padding:0 6px;background:transparent;color:#18583f;text-align:center}
 #pesan label{display:flex;align-items:center;gap:6px}
-#pesan span{font:30px/1 Georgia;color:#399174}
+
 #teksPesan{box-sizing:border-box;flex:1;min-width:0;min-height:40px;padding:7px 0;border:0;background:transparent;color:inherit;resize:none;overflow:hidden;text-align:center;font:italic 16px/1.55 Georgia,serif}
 #teksPesan::placeholder{color:inherit;opacity:.75}
 #teksPesan:focus-visible{outline:1px dashed #509d80;outline-offset:1px}
@@ -49,7 +49,15 @@ main>header{flex-wrap:wrap}
 #accountLabel{font-size:13px;text-align:right;overflow-wrap:anywhere;line-height:1.4}
 #accountLabel:empty,#msg:empty{display:none}
 #login{flex:none}
-@media(max-width:520px){#accountLabel{font-size:12px}#accountRow{gap:8px}}
+@media(max-width:640px){
+ main>header{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 10px;align-items:center}
+ main>header .brand{min-width:0;grid-column:1;grid-row:1;gap:1px}
+ main>header .brand small{font-size:11px;line-height:1.35}
+ #accountRow{display:contents}
+ #accountLabel{grid-column:1;grid-row:2;text-align:left;font-size:12px;line-height:1.4}
+ #login{grid-column:2;grid-row:1/3;align-self:center;padding:10px 12px;min-height:40px;max-width:42vw;font-size:13px}
+ #accountLabel:empty+#login{font-size:12px;padding:8px}
+}
 </style></head>
 <body>
 <main>
@@ -58,7 +66,7 @@ main>header{flex-wrap:wrap}
 <div id="accountRow"><small id="accountLabel"></small><button id="login">Masuk dengan Google</button></div></header>
 <section><span id="today"></span></section>
 <div id="pesan" hidden>
-<label><span aria-hidden="true">“</span><textarea id="teksPesan" dir="auto" rows="1" maxlength="1000" aria-label="Nasihat pribadi" placeholder="Ketuk untuk menulis nasihat…"></textarea><span aria-hidden="true">”</span></label>
+<label><textarea id="teksPesan" dir="auto" rows="1" maxlength="1000" aria-label="Nasihat pribadi" placeholder="Ketuk untuk menulis nasihat…"></textarea></label>
 <small id="statusPesan" role="status"></small></div>
 <p id="msg" role="status"></p>
 <div id="home"><button hidden id="updateHaqqi" class="primary"></button><h2>Menu utama</h2><nav id="grid" aria-label="Menu utama"></nav></div>
