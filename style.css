@@ -28,3 +28,31 @@ nav{grid-template-columns:repeat(2,1fr);gap:10px}nav button{font-size:14px;paddi
 section{padding:28px 16px;margin-top:18px}section svg{width:24%;right:1%}h1{font-size:clamp(19px,5.8vw,28px)}#today{font-size:13px}
 .row{flex-wrap:wrap}input{max-width:175px}
 }
+.hrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0}
+.hrow>*{min-width:0}
+.hrow button,.hbox button{font-size:14px;padding:10px 13px}
+.primary{background:#07644d;color:white;border-color:#07644d}
+.primary:hover{background:#09533f}
+.hbox{background:white;border:1px solid #deebe4;padding:16px;margin:12px 0;border-radius:17px;overflow-wrap:anywhere}
+.hbox h3{font-size:17px;margin:0 0 8px}
+.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(132px,100%),1fr));gap:1px;background:#126954;color:white;border-radius:17px;overflow:hidden}
+.metrics>div{padding:14px;background:#075441;overflow-wrap:anywhere}
+.metrics b{display:block;font-size:clamp(16px,3vw,22px);margin-top:4px}
+.metrics small{color:#dcf7ec}
+.hbox summary{cursor:pointer;font-weight:650;padding:5px 0}
+.hbox label{display:flex;align-items:center;flex:1;gap:9px;overflow-wrap:anywhere}
+.hbox input[type=checkbox]{width:21px;height:21px;accent-color:#08735a;flex:none}
+.hbox .hrow{border-top:1px solid #eaf1ed;padding-top:8px}
+.hscroll{overflow:auto;max-height:55vh}
+.hscroll table{border-collapse:collapse;width:100%;white-space:nowrap}
+.hscroll th,.hscroll td{padding:10px;text-align:left;border-bottom:1px solid #d8e9e0;font-size:14px}
+.hscroll th{background:#e7f5ec;position:sticky;top:0}
+.hdialog{width:min(440px,94%);max-height:90dvh;color:#123e34;border:none;border-radius:20px;padding:20px}
+.hdialog::backdrop{background:#082d2288}
+.hdialog h2{margin-top:0}
+.hdialog label{display:block;font-size:14px;margin-bottom:11px}
+.hdialog input,.hdialog select,.hdialog textarea{display:block;width:100%;max-width:100%;margin-top:4px;border:1px solid #bfd7cd;border-radius:10px;background:white;color:inherit;padding:10px;font:16px system-ui;cursor:auto}
+.hdialog textarea{min-height:100px}
+.danger{color:#a43428}
+html[data-theme=gelap]{filter:invert(.91) hue-rotate(180deg);background:#fff;min-height:100%}
+html[data-theme=gelap] body{min-height:100vh}
