@@ -1,5 +1,5 @@
-// HAQQI Tasbih 2.0 — existing documents: users/{uid}/tasbih/{id}
-const colors=['#08654c','#2759a2','#934a20','#754492']
+// HAQQI Tasbih 3.0 — existing documents: users/{uid}/tasbih/{id}
+const colors=['#485e91','#2759a2','#934a20','#754492']
 const pad=n=>String(n).padStart(2,'0')
 function element(parent,tag,text='',cls=''){
  const e=document.createElement(tag);e.textContent=text;e.className=cls;parent.append(e);return e
@@ -39,11 +39,14 @@ const css=`
 `
 export function setup({el}){el('add').onclick=null}
 export function render({el,msg,day,user,db,F,date,now,active}){
- const d=day.value,root=el('list'),collection=F.collection(db,'users',user.uid,'tasbih')
- const month=d.slice(0,7),year=d.slice(0,4)
+ const root=el('list'),collection=F.collection(db,'users',user.uid,'tasbih')
+ let d=date(),month=d.slice(0,7),year=d.slice(0,4),selected='',drawer='',loaded=false,error=''
+ const pref='haqqi.tasbih.'+user.uid
+ try{selected=localStorage.getItem(pref)||''}catch{}
+ function choose(id){selected=id;try{localStorage.setItem(pref,id)}catch{}drawer='';view='day';paint()}
  let docs=[],focus='',view='day',dialog,closed=false
  const history=new Map(),pending=new Map()
- const valid=()=>!closed&&active()&&day.value===d
+ const valid=()=>!closed&&active()
  const fail=()=>{if(valid())alert('Perubahan belum tersimpan. Periksa internet atau muat ulang data terbaru.')}
  function edit(doc){
   const v=doc?.data()||{}
@@ -57,7 +60,7 @@ export function render({el,msg,day,user,db,F,date,now,active}){
   const sub=field('Subjudul (opsional)',v.sub||'');sub.maxLength=160
   const target=field('Target harian (opsional)',v.target||'');target.inputMode='numeric'
   const color=element(element(form,'label','Warna'),'select')
-  ;['Hijau','Biru','Oranye','Ungu'].forEach((x,i)=>element(color,'option',x).value=i)
+  ;['Biru klasik','Biru','Oranye','Ungu'].forEach((x,i)=>element(color,'option',x).value=i)
   color.value=v.color||0
   const bar=element(form,'div','','hqbar')
   button(bar,'Batal',()=>dialog.close()).type='button'
@@ -68,7 +71,7 @@ export function render({el,msg,day,user,db,F,date,now,active}){
    if(!name.value.trim()||t===null)return alert('Periksa nama dan angka target.')
    const obj={nama:name.value.trim(),sub:sub.value.trim(),target:t,color:+color.value}
    save.disabled=true
-   try{if(doc)await F.updateDoc(doc.ref,obj);else await F.addDoc(collection,{...obj,order:Date.now()});dialog.close()}
+   try{if(doc)await F.updateDoc(doc.ref,obj);else {const added=await F.addDoc(collection,{...obj,order:Date.now()});if(valid())choose(added.id)};dialog.close()}
    catch{fail();save.disabled=false}
   }
   dialog.onclose=()=>dialog.remove();dialog.showModal()
@@ -82,55 +85,8 @@ export function render({el,msg,day,user,db,F,date,now,active}){
   F.runTransaction(db,async tx=>{
    const s=await tx.get(doc.ref)
    if((s.data()[key]||0)!==expected)throw Error('changed')
-   tx.update(doc.ref,{[key]:value})
+   tx.update(doc.ref,{[key]:value,changedAt:Date.now()})
   }).then(()=>history.set(k,[value,expected])).catch(fail).finally(()=>pending.delete(k))
- }
- function change(id,delta){
-  if(!valid()||date()!==now)return
-  const doc=docs.find(x=>x.id===id);if(!doc)return
-  const n=doc.data()[d]||0,k=id+'/'+d
-  if(delta<0){if(n>0)setValue(doc,d,n-1,n);return}
-  if(pending.has(k))return
-  history.set(k,[n+1,n])
-  F.updateDoc(doc.ref,{[d]:F.increment(1)}).catch(fail)
- }
- function toggle(id){focus=focus?'':id;paint()}
- function keydown(e){if(e.key==='Escape'&&focus)toggle('')}
- document.addEventListener('keydown',keydown)
- function card(doc,i){
-  const v=doc.data(),n=v[d]||0,id=doc.id
-  const a=element(root,'article','','hqcard'+(focus?' focus':''))
-  a.style.setProperty('--ink',colors[v.color]||colors[0])
-  element(a,'h3',v.nama)
-  if(v.sub)element(a,'small',v.sub)
-  if(focus)element(a,'div',d)
-  const row=element(a,'div','','hqcounter')
-  button(row,'−',()=>change(id,-1))
-  button(row,n,()=>change(id,1),'count')
-  button(row,'+',()=>change(id,1))
-  if(v.target){
-   const p=element(a,'progress');p.max=v.target;p.value=n
-   element(a,'small',(n>=v.target?'Tercapai · ':'')+n+' / '+v.target)
-  }
-  const bar=element(a,'div','','hqbar')
-  button(bar,'Urungkan',()=>{
-   const h=history.get(id+'/'+d)
-   if(!h||h[0]!==n)return alert('Tidak ada perubahan terakhir yang bisa diurungkan.')
-   setValue(doc,d,h[1],n)
-  })
-  button(bar,focus?'Tutup':'Layar penuh',()=>toggle(id))
-  if(focus){a.onclick=e=>{if(!e.target.closest('button'))change(id,1)};return}
-  button(bar,'Edit angka',()=>setValue(doc,d,queryNumber(v.nama+' · '+d,n),n))
-  const details=element(a,'details')
-  element(details,'summary','Pengaturan')
-  const tools=element(details,'div','','hqbar')
-  button(tools,'Ubah',()=>edit(doc))
-  if(i)button(tools,'Naik ↑',()=>{
-   const copy=[...docs];copy.splice(i,1);copy.splice(i-1,0,doc)
-   const batch=F.writeBatch(db);copy.forEach((item,j)=>batch.update(item.ref,{order:j}));batch.commit().catch(fail)
-  })
-  button(tools,'Reset',()=>{if(confirm('Nolkan '+v.nama+' pada '+d+'?'))setValue(doc,d,0,n)})
-  button(tools,'Hapus',()=>{if(confirm('Hapus '+v.nama+' beserta SELURUH riwayatnya secara permanen?'))F.deleteDoc(doc.ref).catch(fail)})
  }
  function report(){
   const annual=view==='year',prefix=annual?year:month
@@ -159,27 +115,109 @@ export function render({el,msg,day,user,db,F,date,now,active}){
    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));a.download='HAQQI-Tasbih-'+prefix+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000)
   })
  }
+ const styles=css+`
+ body{overflow:hidden}
+ #list{position:fixed;inset:0;z-index:50;background:#f9f8ff;color:#1c1c22;overflow:auto;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);font-family:Arial,sans-serif}
+ .tc{height:100%;min-height:300px;max-width:680px;margin:auto;display:flex;flex-direction:column;padding:8px 15px 14px}
+ #list .tc button,#list .sheet button{border:0;background:transparent;padding:0;color:var(--blue);min-width:40px;min-height:44px;font-size:24px;border-radius:12px}
+ .tbar{display:flex;align-items:center;gap:2px}
+ .tname{flex:1;font-size:19px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-left:6px}
+ #list .tc .digit{flex:1;font-weight:bold;color:#1b1c20;line-height:1;letter-spacing:-.035em}
+ #list .tc .delta{width:100%;background:var(--blue);color:white;border-radius:100px;font-size:42px;font-weight:bold;height:12dvh;margin:4px 0}
+ #list .tc .minus{height:7dvh;font-size:28px}
+ #list .tc button:active{opacity:.65}
+ .tc small{text-align:center;color:#4e4e57;font-size:13px;margin:9px 0 2px;font-style:italic}
+ .shade{position:fixed;inset:0;background:#0009;z-index:4}
+ .sheet{position:absolute;inset:0 auto 0 0;width:min(66%,340px);overflow:auto;background:#f6f5fe;border-radius:0 24px 24px 0;padding:18px 12px}
+ .sheet.right{inset:0 0 0 auto;border-radius:24px 0 0 24px}
+ #list .sheet button{display:flex;width:100%;align-items:center;justify-content:space-between;font-size:16px;padding:12px 6px;gap:8px;overflow-wrap:anywhere;text-align:left;color:#21222b;min-height:54px}
+ #list .sheet button:hover{background:#e6e9f4}
+ .sheet b{color:#535c71;font-weight:400}
+ .sheet button:first-child{font-weight:700}
+ .hqscroll{margin:12px}
+ `
+ function roll(){
+  if(!valid())return
+  const today=date()
+  if(today!==d){d=today;day.max=day.value=d;drawer='';view='day';dialog?.close();paint()}
+ }
+ function hit(){
+  if(!valid())return
+  roll()
+  const doc=docs.find(x=>x.id===selected)
+  if(!doc)return
+  const k=doc.id+'/'+d,n=doc.data()[d]||0
+  if(pending.has(k))return alert('Tunggu perubahan sebelumnya tersimpan.')
+  history.set(k,[n+1,n])
+  F.updateDoc(doc.ref,{[d]:F.increment(1),changedAt:Date.now()}).catch(fail)
+ }
  function paint(){
   if(!valid())return
-  const scroll=root.querySelector('.hqscroll')
-  const open=dialog?.open?dialog:null
-  for(const child of [...root.children])if(child!==open)child.remove()
-  element(root,'style',css)
-  if(!docs.some(x=>x.id===focus))focus=''
-  if(focus){card(docs.find(x=>x.id===focus));return}
-  const bar=element(root,'div','','hqbar')
-  for(const [key,label] of [['day','Harian'],['month','Bulanan'],['year','Tahunan']]){
-   const b=button(bar,label,()=>{view=key;paint()})
-   if(view===key)b.style.cssText='background:#08654c;color:white'
+  for(const child of [...root.children])if(child!==dialog||!dialog?.open)child.remove()
+  element(root,'style',styles)
+  const home=()=>el('back').click()
+  if(error||!loaded||!docs.length){
+   const box=element(root,'article')
+   button(box,'← Beranda',home)
+   element(box,'h2','Tasbih Digital')
+   element(box,'p',error||(!loaded?'Memuat hitungan…':'Tambahkan dzikir pertama Anda.'))
+   if(loaded&&!error)button(box,'＋ Tambah dzikir',()=>edit())
+   return
   }
-  msg(!docs.length?'Tambahkan dzikir pertama Anda.':view==='day'?(d===date()?'Ketuk angka untuk menambah · Hari baru mulai pukul 00.00 WIB.':'Mengedit rekap tanggal '+d):view==='month'?'Rekap '+month+' · Ketuk angka untuk mengedit.':'Rekap tahun '+year)
-  if(view==='day')docs.forEach(card)
-  else if(docs.length){report();const next=root.querySelector('.hqscroll');if(scroll){next.scrollTop=scroll.scrollTop;next.scrollLeft=scroll.scrollLeft}}
+  if(view!=='day'){
+   const bar=element(root,'div','','hqbar')
+   button(bar,'← Penghitung',()=>choose(selected))
+   const picker=element(bar,'input');picker.type='month';picker.max=date().slice(0,7);picker.value=month
+   picker.onchange=()=>{if(picker.value&&picker.validity.valid){month=picker.value;year=month.slice(0,4);paint()}}
+   button(bar,view==='year'?'Bulanan':'Tahunan',()=>{view=view==='year'?'month':'year';paint()})
+   report();return
+  }
+  const doc=docs.find(x=>x.id===selected)||docs[0],v=doc.data(),n=v[d]||0,key=d
+  selected=doc.id
+  const box=element(root,'div','','tc')
+  box.style.setProperty('--blue',colors[v.color]||colors[0])
+  const top=element(box,'div','','tbar')
+  function icon(text,title,fn){const b=button(top,text,fn);b.title=title;b.setAttribute('aria-label',title)}
+  icon('☰','Daftar dzikir',()=>{drawer='left';paint()})
+  element(top,'div',v.nama,'tname')
+  const reset=()=>{if(confirm('Reset hitungan '+v.nama+' tanggal '+key+'?'))setValue(doc,key,0,n)}
+  icon('↻','Reset hari ini',reset)
+  icon('✎','Ubah dzikir',()=>edit(doc))
+  icon('⋮','Pilihan',()=>{drawer='right';paint()})
+  if(v.sub||v.target)element(box,'small',[v.sub,v.target?'Target '+v.target:''].filter(Boolean).join(' · '))
+  const digit=button(box,n,hit,'digit')
+  digit.style.fontSize='min('+Math.min(36,145/String(n).length)+'vw,34dvh,230px)'
+  button(box,'+',hit,'delta')
+  button(box,'−',()=>{roll();if(key===d&&n)setValue(doc,key,n-1,n)},'delta minus')
+  const stamp=v.changedAt?new Date(v.changedAt).toLocaleString('sv-SE',{timeZone:'Asia/Jakarta'}):'—'
+  element(box,'small','Terakhir diubah '+stamp+' WIB')
+  if(!drawer)return
+  const shade=element(root,'div','','shade')
+  shade.onclick=e=>{if(e.target===shade){drawer='';paint()}}
+  const side=element(shade,'div','','sheet '+drawer)
+  if(drawer==='left'){
+   button(side,'＋ Tambah dzikir',()=>{drawer='';paint();edit()})
+   for(const x of docs)element(button(side,x.data().nama,()=>choose(x.id)),'b',x.data()[d]||0)
+  }else{
+   button(side,'Edit angka',()=>{drawer='';paint();setValue(doc,key,queryNumber(v.nama+' · '+key,n),n)})
+   button(side,'Urungkan',()=>{drawer='';paint();const h=history.get(doc.id+'/'+key);if(h&&h[0]===n)setValue(doc,key,h[1],n);else alert('Belum ada perubahan yang bisa diurungkan.')})
+   button(side,'Rekap bulanan',()=>{drawer='';month=d.slice(0,7);year=month.slice(0,4);view='month';paint()})
+   const i=docs.indexOf(doc)
+   if(i>0)button(side,'Naik satu urutan',()=>{const items=[...docs];items.splice(i,1);items.splice(i-1,0,doc);const b=F.writeBatch(db);items.forEach((x,j)=>b.update(x.ref,{order:j}));drawer='';b.commit().catch(fail)})
+   button(side,'Hapus dzikir',()=>{if(confirm('Hapus '+v.nama+' dan seluruh riwayatnya?')){drawer='';F.deleteDoc(doc.ref).catch(fail)}})
+  }
+  button(side,'← Beranda',home)
  }
- msg('Memuat rekap…')
+ function escape(e){if(e.key==='Escape'&&drawer){drawer='';paint()}}
+ document.addEventListener('keydown',escape)
+ const timer=setInterval(roll,1000)
+ const events=['visibilitychange','pageshow','focus']
+ for(const event of events)window.addEventListener(event,roll,true)
+ paint()
  const unsub=F.onSnapshot(collection,s=>{
+  loaded=true
   docs=[...s.docs].sort((a,b)=>(a.data().order||0)-(b.data().order||0)||a.id.localeCompare(b.id))
-  paint()
- },()=>{if(valid())msg('Gagal membaca data Tasbih. Periksa izin Firestore.')})
- return ()=>{closed=true;unsub();document.removeEventListener('keydown',keydown);dialog?.remove();el('add').onclick=null}
+  roll();paint()
+ },()=>{error='Gagal membaca data. Periksa koneksi dan izin Firestore.';paint()})
+ return ()=>{closed=true;clearInterval(timer);unsub();document.removeEventListener('keydown',escape);for(const event of events)window.removeEventListener(event,roll,true);dialog?.remove();el('add').onclick=null}
 }
