@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#064c3b">
 <title>HAQQI · Personal Life Management</title>
-<meta name="haqqi-version" content="4.9.3">
+<meta name="haqqi-version" content="4.9.4">
 <script>
 const release=document.querySelector('meta[name="haqqi-version"]').content
 const url=new URL(location.href)
@@ -31,6 +31,7 @@ for(const key of ['dashboard','cepat','firebase','inti'])resource('modulepreload
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js">
+<style>#panel #back:empty{display:none!important}</style>
 </head>
 <body>
 <main>
@@ -40,7 +41,7 @@ for(const key of ['dashboard','cepat','firebase','inti'])resource('modulepreload
 <section><span id="today"></span></section>
 <p id="msg" role="status"></p>
 <div id="home"><button hidden id="updateHaqqi" class="primary"></button><h2>Menu utama</h2><nav id="grid" aria-label="Menu utama"></nav></div>
-<div id="panel" hidden><div class="row"><button id="back">← Beranda</button><input type="date" id="day" aria-label="Tanggal rekap"></div><h2 id="title"></h2><div id="list"></div><button id="add">＋ Tambah dzikir</button></div>
+<div id="panel" hidden><div class="row"><button id="back"></button><input type="date" id="day" aria-label="Tanggal rekap"></div><h2 id="title"></h2><div id="list"></div><button id="add">＋ Tambah dzikir</button></div>
 <noscript>Aktifkan JavaScript untuk membuka menu.</noscript>
 </main>
 <script type="module">

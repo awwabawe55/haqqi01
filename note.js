@@ -89,7 +89,7 @@ export function render({el,msg,user,db,F}){
  title.oninput=body.oninput=changed
  search.oninput=draw
  function close(){
-  clearTimeout(timer);el('back').textContent='← Beranda';current=null;editor.hidden=true;overview.hidden=false;draw()
+  clearTimeout(timer);el('back').textContent='';current=null;editor.hidden=true;overview.hidden=false;draw()
  }
  button(actions,'Selesai',()=>{
   flush()
@@ -129,5 +129,5 @@ export function render({el,msg,user,db,F}){
   rows=s.docs.map(doc=>({...doc.data(),ref:doc.ref})).sort((a,b)=>Number(b.pinned)-Number(a.pinned)||b.updated-a.updated)
   if(!current)draw()
  },()=>msg('Catatan gagal dimuat. Periksa koneksi dan izin Firestore.'))
- return ()=>{if(!busy)flush();closed=true;stop();el('back').textContent='← Beranda';el('login').removeEventListener('click',guard,true);clearTimeout(timer);el('back').removeEventListener('click',guard,true);window.removeEventListener('haqqi-leave',protect);window.removeEventListener('beforeunload',leave);document.removeEventListener('visibilitychange',leave)}
+ return ()=>{if(!busy)flush();closed=true;stop();el('back').textContent='';el('login').removeEventListener('click',guard,true);clearTimeout(timer);el('back').removeEventListener('click',guard,true);window.removeEventListener('haqqi-leave',protect);window.removeEventListener('beforeunload',leave);document.removeEventListener('visibilitychange',leave)}
 }

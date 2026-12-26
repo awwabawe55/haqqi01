@@ -97,9 +97,13 @@ export function render({el,msg,day,user,db,F,date,now,active}){
   }
   const total=['Total',...docs.map(x=>period(x.data(),prefix))];rows.push(total)
   const end=element(table,'tr');total.forEach(v=>element(end,'td',v))
-  button(root,'Unduh CSV · '+prefix,()=>{
-   const csv=rows.map(r=>r.map(x=>'"'+String(x).replace(/^[\s]*[=+@-]/,"'$&").replaceAll('"','""')+'"').join(',')).join('\r\n')
-   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));a.download='HAQQI-Tasbih-'+prefix+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000)
+  const saveExcel=button(root,'Unduh Excel (.xlsx) · '+prefix,async()=>{
+   saveExcel.disabled=true
+   try{
+    const {download}=await import('./ekspor.js?v=4')
+    download({Tasbih:rows},'Tasbih-'+prefix)
+   }catch(err){alert('Ekspor gagal. '+err.message)}
+   finally{saveExcel.disabled=false}
   })
  }
  const styles=css+`
@@ -145,10 +149,8 @@ export function render({el,msg,day,user,db,F,date,now,active}){
   if(!valid())return
   for(const child of [...root.children])if(child!==dialog||!dialog?.open)child.remove()
   element(root,'style',styles)
-  const home=()=>el('back').click()
   if(error||!loaded||!docs.length){
    const box=element(root,'article')
-   button(box,'← Beranda',home)
    element(box,'h2','Tasbih Digital')
    element(box,'p',error||(!loaded?'Memuat hitungan…':'Tambahkan dzikir pertama Anda.'))
    if(loaded&&!error)button(box,'＋ Tambah dzikir',()=>edit())
@@ -214,7 +216,6 @@ export function render({el,msg,day,user,db,F,date,now,active}){
    if(i>0)button(side,'Naik satu urutan',()=>{const items=[...docs];items.splice(i,1);items.splice(i-1,0,doc);const b=F.writeBatch(db);items.forEach((x,j)=>b.update(x.ref,{order:j}));drawer='';b.commit().catch(fail)})
    button(side,'Hapus dzikir',()=>{if(confirm('Hapus '+v.nama+' dan seluruh riwayatnya?')){drawer='';F.deleteDoc(doc.ref).catch(fail)}})
   }
-  button(side,'← Beranda',home)
  }
  function escape(e){if(e.key==='Escape'&&drawer){drawer='';paint()}}
  document.addEventListener('keydown',escape)
