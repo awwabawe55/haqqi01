@@ -1,16 +1,16 @@
 export function navigasi(names,icons,go,back){
  const style=document.createElement('style')
  style.textContent=`
- :root{--navH:calc(48px + env(safe-area-inset-bottom,0px));--navBg:white;--navFg:#14614e;--navSoft:#e5f5ee;--navLine:#dae8e1}
+ :root{--navH:calc(44px + env(safe-area-inset-bottom,0px));--navBg:white;--navFg:#14614e;--navSoft:#e5f5ee;--navLine:#dae8e1}
  :root[data-theme=gelap]{--navBg:#142720;--navFg:#c0f5df;--navSoft:#22483b;--navLine:#35584c}
  body{padding-bottom:var(--navH)}
  html{scroll-padding-bottom:var(--navH)}
  body #list{bottom:var(--navH);max-height:none}
- #hqBar{position:fixed;inset:auto 0 0;z-index:90;height:var(--navH);background:transparent;border:0;display:flex;justify-content:center;padding-bottom:env(safe-area-inset-bottom,0px)}
+ #hqBar{position:fixed;inset:auto 0 calc(13.5px + env(safe-area-inset-bottom,0px));z-index:90;height:17px;align-items:center;background:transparent;border:0;display:flex;justify-content:center;padding:0}
  #hqBar button,#hqMenus button{color:var(--navFg);background:transparent;border:none;display:grid;place-items:center;touch-action:manipulation;transform:none}
- #hqBar button{width:min(32%,140px);padding:0}
- #hqBar button svg{width:18px;height:18px;stroke-width:2.2;stroke:var(--navFg)}
- #hqBar button:enabled:hover svg{stroke-width:2.8}
+ #hqBar button{width:min(30%,132px);height:44px;padding:0;animation:none;transition:none;-webkit-tap-highlight-color:transparent}
+ #hqBar button svg{width:15px;height:15px;stroke-width:2;stroke:var(--navFg)}
+
  #hqBar button:disabled{opacity:.35;cursor:default}
  #hqMenus button:hover,#hqMenus [aria-current=page]{background:var(--navSoft)}
  #hqMenus{position:fixed;inset:auto 0 0;margin:0 auto;padding:16px 12px calc(16px + env(safe-area-inset-bottom,0px));border:0;border-radius:22px 22px 0 0;width:min(100%,560px);max-width:100%;max-height:85dvh;overflow:auto;background:var(--navBg);color:var(--navFg)}
@@ -35,9 +35,9 @@ export function navigasi(names,icons,go,back){
   if(text)b.append(label)
   b.onclick=click;parent.append(b);return b
  }
- const prev=icon(bar,'Kembali','M15 4l-8 8 8 8',back)
- const home=icon(bar,'Beranda','M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0',()=>go(-1))
- const grid=icon(bar,'Semua menu','M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z',()=>panel.showModal())
+ const grid=icon(bar,'Semua menu','M4 3v18 M12 3v18 M20 3v18',()=>panel.showModal())
+ const home=icon(bar,'Beranda','M10 3h4Q21 3 21 10v4Q21 21 14 21h-4Q3 21 3 14v-4Q3 3 10 3Z',()=>go(-1))
+ const prev=icon(bar,'Kembali','M16 3l-9 9 9 9',back)
  grid.setAttribute('aria-haspopup','dialog')
  const items=names.map((name,i)=>icon(panel.querySelector('div'),name,icons[i],()=>{panel.close();go(i)},true))
  return (i,hasPrevious)=>{
