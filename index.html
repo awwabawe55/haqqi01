@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#064c3b">
 <title>HAQQI · Personal Life Management</title>
-<meta name="haqqi-version" content="4.9.5">
+<meta name="haqqi-version" content="4.9.6">
 <script>
 const release=document.querySelector('meta[name="haqqi-version"]').content
 const url=new URL(location.href)
@@ -34,12 +34,14 @@ for(const key of ['dashboard','cepat','firebase','inti'])resource('modulepreload
 <style>#panel #back:empty{display:none!important}</style>
 <style>
 #grid button svg{background:#e1f6eb;color:#087353}
-#pesan{display:flex;align-items:center;gap:12px;border:1px solid #d5e9df;border-radius:14px;background:#fff;color:#164937;padding:9px 14px;margin:10px 0}
-#pesan p{flex:1;white-space:pre-wrap;color:inherit;line-height:1.55;font-size:15px;margin:0}
-#pesan button{background:#e1f6eb;color:#075941;border:0;padding:10px 14px;font-size:14px}
-#pesan:before{content:'“';font:40px/1 Georgia;color:#399174;align-self:flex-start;height:26px}
-#pesanForm textarea{width:100%;font:inherit;padding:10px;resize:vertical}
-[data-theme=gelap] #pesan{background:#142e25;color:#e4faf0;border-color:#365e4d}
+#pesan{margin:10px 0 0;padding:0 6px;background:transparent;color:#18583f;text-align:center}
+#pesan label{display:flex;align-items:center;gap:6px}
+#pesan span{font:30px/1 Georgia;color:#399174}
+#teksPesan{box-sizing:border-box;flex:1;min-width:0;min-height:40px;padding:7px 0;border:0;background:transparent;color:inherit;resize:none;overflow:hidden;text-align:center;font:italic 16px/1.55 Georgia,serif}
+#teksPesan::placeholder{color:inherit;opacity:.75}
+#teksPesan:focus-visible{outline:1px dashed #509d80;outline-offset:1px}
+#statusPesan{color:inherit;font-size:12px}
+[data-theme=gelap] #pesan{color:#c1edd9}
 [data-theme=gelap] #grid button svg{background:#194836;color:#acf0cf}
 </style></head>
 <body>
@@ -48,12 +50,9 @@ for(const key of ['dashboard','cepat','firebase','inti'])resource('modulepreload
 <header><div class="brand"><b>HAQQI</b><small>Personal Life Management</small></div>
 <button id="login">Masuk dengan Google</button></header>
 <section><span id="today"></span></section>
-<div id="pesan" hidden><p id="isiPesan" dir="auto"></p><button id="ubahPesan">Tulis</button></div>
-<dialog id="pesanForm" class="hdialog"><form id="simpanPesan">
-<label>Nasihat atau kata-kata semangat<textarea id="teksPesan" dir="auto" rows="5" maxlength="1000" placeholder="Tulis pesan untuk diri sendiri…" autofocus></textarea></label>
-<small>Kosongkan lalu simpan untuk menghapus nasihat.</small>
-<p id="statusPesan" role="status"></p><div class="hrow"><button type="button" id="batalPesan">Batal</button><button class="primary" id="okPesan">Simpan</button></div>
-</form></dialog>
+<div id="pesan" hidden>
+<label><span aria-hidden="true">“</span><textarea id="teksPesan" dir="auto" rows="1" maxlength="1000" aria-label="Nasihat pribadi" placeholder="Ketuk untuk menulis nasihat…"></textarea><span aria-hidden="true">”</span></label>
+<small id="statusPesan" role="status"></small></div>
 <p id="msg" role="status"></p>
 <div id="home"><button hidden id="updateHaqqi" class="primary"></button><h2>Menu utama</h2><nav id="grid" aria-label="Menu utama"></nav></div>
 <div id="panel" hidden><div class="row"><button id="back"></button><input type="date" id="day" aria-label="Tanggal rekap"></div><h2 id="title"></h2><div id="list"></div><button id="add">＋ Tambah dzikir</button></div>
