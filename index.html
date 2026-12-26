@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#064c3b">
 <title>HAQQI · Personal Life Management</title>
-<meta name="haqqi-version" content="4.9.6">
+<meta name="haqqi-version" content="4.9.7">
 <script>
 const release=document.querySelector('meta[name="haqqi-version"]').content
 const url=new URL(location.href)
@@ -43,12 +43,19 @@ for(const key of ['dashboard','cepat','firebase','inti'])resource('modulepreload
 #statusPesan{color:inherit;font-size:12px}
 [data-theme=gelap] #pesan{color:#c1edd9}
 [data-theme=gelap] #grid button svg{background:#194836;color:#acf0cf}
+</style><style>
+main>header{flex-wrap:wrap}
+#accountRow{display:flex;align-items:center;gap:10px;max-width:100%;min-width:0;margin-left:auto}
+#accountLabel{font-size:13px;text-align:right;overflow-wrap:anywhere;line-height:1.4}
+#accountLabel:empty,#msg:empty{display:none}
+#login{flex:none}
+@media(max-width:520px){#accountLabel{font-size:12px}#accountRow{gap:8px}}
 </style></head>
 <body>
 <main>
 <small id="sync" role="status"></small>
 <header><div class="brand"><b>HAQQI</b><small>Personal Life Management</small></div>
-<button id="login">Masuk dengan Google</button></header>
+<div id="accountRow"><small id="accountLabel"></small><button id="login">Masuk dengan Google</button></div></header>
 <section><span id="today"></span></section>
 <div id="pesan" hidden>
 <label><span aria-hidden="true">“</span><textarea id="teksPesan" dir="auto" rows="1" maxlength="1000" aria-label="Nasihat pribadi" placeholder="Ketuk untuk menulis nasihat…"></textarea><span aria-hidden="true">”</span></label>

@@ -140,7 +140,7 @@ paintBar(i,history.state?.hqPrev)
 document.title=i<0?homeTitle:names[i]+' · HAQQI'
 window.scrollTo(0,0)
 const token=++version;stop?.();stop=null;mode=i;el('panel').hidden=i<0;el('home').hidden=i>=0;el('list').replaceChildren();el('title').textContent=names[i]||'';day.hidden=true;el('add').hidden=true
-if(i<0||!user)return msg(user?'Masuk sebagai '+user.email:'Masuk dengan Google untuk mengakses data pribadi.')
+if(i<0||!user)return msg(user?'':'Masuk dengan Google untuk mengakses data pribadi.')
 const key=pages[i]
 msg('Memuat '+names[i]+'…')
 import('./'+key+'.js?v=4').then(m=>{
@@ -154,7 +154,7 @@ import('./'+key+'.js?v=4').then(m=>{
 el('back').onclick=()=>navigate(-1)
 show(route())
 login.onclick=()=>msg('Firebase sedang dimuat. Coba lagi sebentar.')
-import('./firebase.js?v=4.4').then(m=>m.connect({el,msg,login,ready:(u,fire,store)=>{offAdvice?.();live?.clear();live=session(fire);user=u;F=live.api;db=store;offAdvice=nasihat(el,u,F,db);show(route());if(u)warm()}})).catch(()=>msg('Periksa file firebase.js.'))
+import('./firebase.js?v=4.4').then(m=>m.connect({el,msg,login,ready:(u,fire,store)=>{offAdvice?.();live?.clear();live=session(fire);user=u;el('accountLabel').textContent=u?'Masuk sebagai '+(u.email||u.displayName||'pengguna'):'';F=live.api;db=store;offAdvice=nasihat(el,u,F,db);show(route());if(u)warm()}})).catch(()=>msg('Periksa file firebase.js.'))
 
 let started=false
 function warm(){
