@@ -1,0 +1,77 @@
+/* HAQQI 4.9.9 */
+body main{width:100%;max-width:1160px;padding:22px clamp(16px,3vw,36px)}
+#panel,#list,.hscroll,.hrow,.metrics,.hbox{min-width:0;max-width:100%}
+#list :is(.hrow,.ntBar,.hqbar)>*{max-width:100%;overflow-wrap:anywhere}
+#list .hscroll,#list .hqscroll{overflow:auto;overscroll-behavior-x:contain;max-height:62dvh}
+#list .hscroll th{z-index:1}
+#list .hscroll table button{white-space:nowrap}
+body dialog.hdialog,#list dialog.hqedit{max-height:90vh;max-height:90dvh;overflow:auto;overscroll-behavior:contain}
+body .hdialog label,body .hdialog form{min-width:0}
+#list .tc{max-width:800px}
+#list .ntEdit{max-width:860px;margin-inline:auto}
+#list .metrics>div{min-width:0}
+#list .metrics b{font-variant-numeric:tabular-nums}
+#panel .hbox>button{margin:3px}
+@media(min-width:841px){
+ main #grid button{padding:18px 20px;gap:12px}
+ #list .hscroll :is(th,td){padding:11px 12px}
+ #list .hrow input:not([type=checkbox]){max-width:270px}
+ body dialog.hdialog{width:min(560px,92vw)}
+ #list .ntGrid{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(min-width:641px) and (max-width:840px){
+ main #grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+ main #grid button{padding:14px;gap:10px}
+}
+@media(max-width:640px){
+ body main{padding:12px clamp(10px,3vw,16px);font-size:14px}
+ main #grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ main #grid button{padding:10px;gap:6px;font-size:13px;line-height:1.28;border-radius:12px;min-height:70px}
+ main #grid button svg{width:32px;height:32px;padding:6px;border-radius:10px}
+ main h2{margin:13px 0 9px;font-size:17px}
+ main section.hqWeek{margin:10px 0 5px;padding:6px;border-radius:12px}
+ main #pesan{margin:3px 0;padding:0}
+ /* Layar menu lebih ringkas. Lebar teks nasihat tetap terukur saat tersembunyi. */
+ main:has(>#panel:not([hidden]))>section.hqWeek{display:none}
+ main:has(>#panel:not([hidden]))>#pesan{visibility:hidden;height:0;overflow:hidden;margin:0}
+ #panel .hbox{margin:8px 0;padding:11px;border-radius:13px}
+ #panel .hbox h3{font-size:15px;margin-bottom:6px}
+ #panel .hbox p{margin:6px 0;line-height:1.45}
+ #list small{font-size:12px}
+ #list .hrow,#list .ntBar,#list .hqbar,.hdialog .hrow{gap:6px;margin:6px 0}
+ #list .hbox .hrow{padding-top:6px}
+ #list .hbox .hrow:last-child{margin-bottom:0}
+ #list .hbox label{min-height:36px;line-height:1.35}
+ #panel :is(.hrow,.hbox,.ntBar,.hqbar) button,body .hdialog button{font-size:13px;padding:8px 10px;min-height:38px;border-radius:10px}
+ #list .hrow :is(input:not([type=checkbox]),select),#day,#list .ntBar input{min-width:0;max-width:100%;padding:7px 8px;font-size:16px;min-height:39px;border-radius:10px}
+ #list .ntBar input{flex:1 1 140px}
+ #list .metrics{grid-template-columns:repeat(2,minmax(0,1fr));border-radius:12px}
+ #list .metrics>div{padding:9px 10px}
+ #list .metrics>div:first-child:nth-last-child(3){grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:8px}
+ #list .metrics b{font-size:15px;margin-top:2px}
+ #list .metrics small{font-size:11.5px}
+ #list .hscroll :is(td,th),#list .hqt :is(td,th){font-size:12px;padding:8px}
+ #list .hscroll,#list .hqscroll{max-height:52dvh}
+ #list .ntGrid{gap:8px}
+ #panel #list .ntCard{padding:11px;gap:5px}
+ #list .ntEdit{padding:11px}
+ #list .ntEdit input{font-size:17px}
+ #list .ntEdit textarea{font-size:16px;min-height:25dvh}
+ body dialog.hdialog,#list dialog.hqedit{width:min(94vw,440px);padding:14px;border-radius:15px}
+ body .hdialog label{font-size:13px;margin-bottom:8px}
+ body .hdialog :is(input,select,textarea),#list .hqedit input{font-size:16px;padding:8px;max-width:100%}
+ #list .tc{padding:5px 10px 8px}
+ #list .tc .tname{font-size:16px;min-width:0}
+ #list .tc button.delta{height:clamp(52px,10dvh,82px);margin:3px 0}
+ #list .tc button.minus{height:clamp(44px,6dvh,54px)}
+}
+@media(max-width:365px){
+ main #grid button{font-size:12px;padding:8px}
+ main .wkHead b{font-size:12px}
+ main .wkHead div button{min-width:27px;padding:0 3px}
+ #list .metrics b{font-size:14px}
+}
+@media(max-height:480px){
+ #list .tc{min-height:250px;padding-block:2px}
+ #list .tc button.delta{height:44px;margin:2px 0}
+}
