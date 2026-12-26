@@ -1,3 +1,5 @@
+import {session} from './cepat.js?v=4.4'
+let live
 try{document.documentElement.dataset.theme=localStorage.getItem("haqqi-theme")||"terang"}catch{}
 
 const el=id=>document.getElementById(id),msg=s=>el('msg').textContent=s,day=el('day'),login=el('login')
@@ -112,4 +114,22 @@ import('./'+key+'.js?v=4').then(m=>{
 }
 el('back').onclick=()=>show(-1)
 login.onclick=()=>msg('Firebase sedang dimuat. Coba lagi sebentar.')
-import('./firebase.js').then(m=>m.connect({el,msg,login,ready:(u,fire,store)=>{user=u;F=fire;db=store;show(mode)}})).catch(()=>msg('Periksa file firebase.js.'))
+import('./firebase.js?v=4.4').then(m=>m.connect({el,msg,login,ready:(u,fire,store)=>{live?.clear();live=session(fire);user=u;F=live.api;db=store;show(mode);if(u)warm()}})).catch(()=>msg('Periksa file firebase.js.'))
+
+let started=false
+function warm(){
+ if(started||navigator.connection?.saveData||/2g/.test(navigator.connection?.effectiveType||''))return
+ started=true
+ const queue=pages.slice()
+ function step(){
+  if(!queue.length)return
+  const link=document.createElement('link')
+  link.rel='modulepreload'
+  link.href='./'+queue.shift()+'.js?v=4'
+  link.fetchPriority='low'
+  document.head.append(link)
+  setTimeout(step,180)
+ }
+ if(window.requestIdleCallback)window.requestIdleCallback(step)
+ else setTimeout(step,700)
+}

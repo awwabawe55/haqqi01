@@ -6,9 +6,17 @@
 <meta name="theme-color" content="#064c3b">
 <title>HAQQI · Personal Life Management</title>
 <link rel="stylesheet" href="./style.css?v=4">
+<script type="importmap">{"imports":{"./inti.js":"./inti.js?v=4.4"}}</script>
+<link rel="modulepreload" href="./dashboard.js?v=4.4">
+<link rel="modulepreload" href="./cepat.js?v=4.4">
+<link rel="modulepreload" href="./firebase.js?v=4.4">
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js">
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js">
+<link rel="modulepreload" href="https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js">
 </head>
 <body>
 <main>
+<small id="sync" role="status"></small>
 <header><div class="brand"><b>HAQQI</b><small>Personal Life Management</small></div>
 <button id="login">Masuk dengan Google</button></header>
 <section><span id="today"></span></section>
@@ -17,5 +25,5 @@
 <div id="panel" hidden><div class="row"><button id="back">← Beranda</button><input type="date" id="day" aria-label="Tanggal rekap"></div><h2 id="title"></h2><div id="list"></div><button id="add">＋ Tambah dzikir</button></div>
 <noscript>Aktifkan JavaScript untuk membuka menu.</noscript>
 </main>
-<script type="module" src="./dashboard.js?v=4.3"></script>
+<script type="module" src="./dashboard.js?v=4.4"></script>
 </body></html>

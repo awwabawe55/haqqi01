@@ -17,6 +17,13 @@ export function table(p,heads,rows){
  const h=add(t,'tr');heads.forEach(v=>add(h,'th',v))
  for(const r of rows){const tr=add(t,'tr');r.forEach(v=>add(tr,'td',v))}
 }
+const writes=new WeakMap()
+let pending=0
+function syncing(delta){
+ pending+=delta
+ const label=document.getElementById('sync')
+ if(label)label.textContent=pending?'Menyinkronkan '+pending+' perubahan… Jangan tutup tab.':''
+}
 export function form(title,fields,submit){
  const dlg=add(document.body,'dialog','','hdialog'),f=add(dlg,'form'),inputs={}
  add(f,'h2',title)
@@ -41,7 +48,24 @@ export function form(title,fields,submit){
    obj[k]=v.type==='number'?Number(v.value):v.value.trim()
   }
   save.disabled=true;error.textContent='Menyimpan…'
-  try{await submit(obj);dlg.close()}catch(err){error.textContent=err.message;save.disabled=false}
+  try{const write=submit(obj)
+   const valid=writes.get(write)
+   if(!valid){await write;dlg.close();return}
+   syncing(1)
+   dlg.onclose=null
+   dlg.close()
+   dlg.remove()
+   try{await write}
+   catch(err){
+    if(!valid()||document.querySelector('dialog[open]')){
+     alert('Perubahan gagal disimpan. '+err.message);return
+    }
+    document.body.append(dlg)
+    dlg.onclose=()=>dlg.remove()
+    dlg.showModal()
+    throw err
+   }finally{syncing(-1)}
+  }catch(err){error.textContent=err.message;save.disabled=false}
  }
  dlg.onclose=()=>dlg.remove();dlg.showModal()
 }
@@ -49,10 +73,16 @@ export const id=()=>crypto.randomUUID()
 export const rp=n=>'Rp'+n.toLocaleString('id-ID')
 export const sum=(a,fn)=>a.reduce((s,x)=>s+fn(x),0)
 export const fmt=d=>new Date(d+'T12:00Z').toLocaleDateString('id-ID',{weekday:'short',day:'numeric',month:'short',year:'numeric',timeZone:'Asia/Jakarta'})
-export function csv(p,file,rows){
- btn(p,'Unduh CSV',()=>{
-  const text=rows.map(r=>r.map(v=>'"'+String(v??'').replace(/^\s*[=+@-]/,m=>typeof v==='number'?m:"'"+m).replaceAll('"','""')+'"').join(',')).join('\r\n')
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+text],{type:'text/csv;charset=utf-8'}));a.download='HAQQI-'+file+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),10000)
+// Alias untuk modul HAQQI 4.0 yang masih mengimpor nama lama.
+export { excel as csv }
+export function excel(p,file,rows){
+ const b=btn(p,'Unduh Excel (.xlsx)',async()=>{
+  b.disabled=true
+  try{
+   const {download}=await import('./ekspor.js?v=4')
+   download({[file.slice(0,31)]:rows},file)
+  }catch(err){alert('Ekspor gagal. '+err.message)}
+  finally{b.disabled=false}
  })
 }
 export function pick(p,type,value,fn,max){
@@ -66,7 +96,7 @@ export function mount(ctx,keys,draw){
  const data={},root=el('list'),state={date:date(),month:date().slice(0,7),year:date().slice(0,4)}
  const col=k=>F.collection(db,'users',user.uid,k)
  const ref=(k,key)=>F.doc(col(k),key)
- const save=(k,key,v,merge=false)=>F.setDoc(ref(k,key),v,{merge})
+ const save=(k,key,v,merge=false)=>{const write=F.setDoc(ref(k,key),v,{merge});writes.set(write,active);return write}
  const remove=(k,key)=>F.deleteDoc(ref(k,key))
  const safe=fn=>Promise.resolve().then(fn).catch(e=>alert('Gagal menyimpan. '+e.message))
  const del=(p,k,key,label='Hapus data ini?')=>btn(p,'Hapus',()=>{if(confirm(label))safe(()=>remove(k,key))},'danger')
@@ -79,7 +109,10 @@ export function mount(ctx,keys,draw){
  const stops=keys.map(k=>F.onSnapshot(col(k),s=>{
   if(!active())return
   data[k]=s.docs.map(d=>({...d.data(),id:d.id}))
-  if(keys.every(k=>data[k])){msg('');redraw()}
+  if(keys.every(k=>data[k])&&!state.queued){
+   state.queued=true
+   queueMicrotask(()=>{state.queued=false;if(active()){msg('');redraw()}})
+  }
  },e=>{if(active())msg('Gagal membaca '+k+' · '+e.message)}))
  const reset=()=>{state.date=date();state.month=state.date.slice(0,7);state.year=state.date.slice(0,4);redraw()}
  window.addEventListener('haqqiday',reset)
