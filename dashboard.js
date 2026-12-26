@@ -1,3 +1,4 @@
+import {navigasi} from './navigasi.js'
 import {session} from './cepat.js?v=4.4'
 let live
 try{document.documentElement.dataset.theme=localStorage.getItem("haqqi-theme")||"terang"}catch{}
@@ -99,6 +100,10 @@ const layout=document.createElement('style')
 layout.textContent='#grid{grid-template-columns:repeat(4,minmax(0,1fr))}#grid button:last-child{display:grid;grid-column:auto;justify-content:normal}#grid button{overflow-wrap:anywhere;min-width:0}@media(max-width:840px){#grid{grid-template-columns:repeat(2,minmax(0,1fr))}}'
 document.head.append(layout)
 names.forEach((n,i)=>btn(el('grid'),n,()=>navigate(i)).insertAdjacentHTML('afterbegin','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"><path d="'+icons[i]+'"/></svg>'))
+const paintBar=navigasi(names,icons,navigate,()=>{
+ if(history.state?.hqPrev)history.back()
+ else if(mode>=0)navigate(-1)
+})
 const homeTitle=document.title
 function route(){
  const key=location.hash.slice(1).toLowerCase()
@@ -113,9 +118,8 @@ function address(i){
 }
 function navigate(i){
  if(i===mode)return
- if(i<0&&history.state?.haqqiFromHome){history.back();return}
- if(i<0)history.replaceState(null,'',address(-1))
- else history.pushState({haqqiFromHome:mode<0},'',address(i))
+ if(!window.dispatchEvent(new Event('haqqi-leave',{cancelable:true})))return
+ history.pushState({hqPrev:true},'',address(i))
  show(i)
 }
 function followURL(){
@@ -123,13 +127,14 @@ function followURL(){
  if(i===mode)return
  const allow=window.dispatchEvent(new Event('haqqi-leave',{cancelable:true}))
  if(!allow||(document.querySelector('dialog[open]')&&!confirm('Tinggalkan formulir tanpa menyimpan?'))){
-  history.pushState({haqqiFromHome:i<0},'',address(mode))
+  history.pushState({hqPrev:true},'',address(mode))
   return
  }
  show(i)
 }
 window.addEventListener('hashchange',followURL)
 function show(i){
+paintBar(i,history.state?.hqPrev)
 document.title=i<0?homeTitle:names[i]+' · HAQQI'
 window.scrollTo(0,0)
 const token=++version;stop?.();stop=null;mode=i;el('panel').hidden=i<0;el('home').hidden=i>=0;el('list').replaceChildren();el('title').textContent=names[i]||'';day.hidden=true;el('add').hidden=true
@@ -145,7 +150,7 @@ import('./'+key+'.js?v=4').then(m=>{
 }).catch(e=>{if(token===version)msg('Gagal membuka '+key+'.js · '+e.message)})
 }
 el('back').onclick=()=>navigate(-1)
-if(location.hash)show(route())
+show(route())
 login.onclick=()=>msg('Firebase sedang dimuat. Coba lagi sebentar.')
 import('./firebase.js?v=4.4').then(m=>m.connect({el,msg,login,ready:(u,fire,store)=>{live?.clear();live=session(fire);user=u;F=live.api;db=store;show(route());if(u)warm()}})).catch(()=>msg('Periksa file firebase.js.'))
 

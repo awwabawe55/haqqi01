@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#064c3b">
 <title>HAQQI · Personal Life Management</title>
-<meta name="haqqi-version" content="4.6">
+<meta name="haqqi-version" content="4.7">
 <script>
 const release=document.querySelector('meta[name="haqqi-version"]').content
 const url=new URL(location.href)
@@ -13,7 +13,7 @@ const refreshKey=url.searchParams.get('fresh')
 const suffix='?v='+release+(/^\d{13}$/.test(refreshKey)?'&fresh='+refreshKey:'')
 if(refreshKey){url.searchParams.delete('fresh');history.replaceState(null,'',url)}
 const imports={}
-for(const name of 'dashboard cepat firebase inti pembaruan tasbih ngaji ibadah keuangan hutang kegiatan checklist note motor target statistik pengaturan daftar ekspor'.split(' ')){
+for(const name of 'dashboard navigasi cepat firebase inti pembaruan tasbih ngaji ibadah keuangan hutang kegiatan checklist note motor target statistik pengaturan daftar ekspor'.split(' ')){
  const path='./'+name+'.js'
  for(const old of ['','?v=4','?v=4.4'])imports[path+old]=path+suffix
 }
