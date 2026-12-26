@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#064c3b">
 <title>HAQQI · Personal Life Management</title>
-<meta name="haqqi-version" content="4.9.4">
+<meta name="haqqi-version" content="4.9.5">
 <script>
 const release=document.querySelector('meta[name="haqqi-version"]').content
 const url=new URL(location.href)
@@ -13,7 +13,7 @@ const refreshKey=url.searchParams.get('fresh')
 const suffix='?v='+release+(/^\d{13}$/.test(refreshKey)?'&fresh='+refreshKey:'')
 if(refreshKey){url.searchParams.delete('fresh');history.replaceState(null,'',url)}
 const imports={}
-for(const name of 'dashboard navigasi cepat firebase inti pembaruan tasbih ngaji ibadah keuangan hutang kegiatan checklist note motor target statistik pengaturan daftar ekspor'.split(' ')){
+for(const name of 'dashboard nasihat navigasi cepat firebase inti pembaruan tasbih ngaji ibadah keuangan hutang kegiatan checklist note motor target statistik pengaturan daftar ekspor'.split(' ')){
  const path='./'+name+'.js'
  for(const old of ['','?v=4','?v=4.4'])imports[path+old]=path+suffix
 }
@@ -32,13 +32,28 @@ for(const key of ['dashboard','cepat','firebase','inti'])resource('modulepreload
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js">
 <style>#panel #back:empty{display:none!important}</style>
-</head>
+<style>
+#grid button svg{background:#e1f6eb;color:#087353}
+#pesan{display:flex;align-items:center;gap:12px;border:1px solid #d5e9df;border-radius:14px;background:#fff;color:#164937;padding:9px 14px;margin:10px 0}
+#pesan p{flex:1;white-space:pre-wrap;color:inherit;line-height:1.55;font-size:15px;margin:0}
+#pesan button{background:#e1f6eb;color:#075941;border:0;padding:10px 14px;font-size:14px}
+#pesan:before{content:'“';font:40px/1 Georgia;color:#399174;align-self:flex-start;height:26px}
+#pesanForm textarea{width:100%;font:inherit;padding:10px;resize:vertical}
+[data-theme=gelap] #pesan{background:#142e25;color:#e4faf0;border-color:#365e4d}
+[data-theme=gelap] #grid button svg{background:#194836;color:#acf0cf}
+</style></head>
 <body>
 <main>
 <small id="sync" role="status"></small>
 <header><div class="brand"><b>HAQQI</b><small>Personal Life Management</small></div>
 <button id="login">Masuk dengan Google</button></header>
 <section><span id="today"></span></section>
+<div id="pesan" hidden><p id="isiPesan" dir="auto"></p><button id="ubahPesan">Tulis</button></div>
+<dialog id="pesanForm" class="hdialog"><form id="simpanPesan">
+<label>Nasihat atau kata-kata semangat<textarea id="teksPesan" dir="auto" rows="5" maxlength="1000" placeholder="Tulis pesan untuk diri sendiri…" autofocus></textarea></label>
+<small>Kosongkan lalu simpan untuk menghapus nasihat.</small>
+<p id="statusPesan" role="status"></p><div class="hrow"><button type="button" id="batalPesan">Batal</button><button class="primary" id="okPesan">Simpan</button></div>
+</form></dialog>
 <p id="msg" role="status"></p>
 <div id="home"><button hidden id="updateHaqqi" class="primary"></button><h2>Menu utama</h2><nav id="grid" aria-label="Menu utama"></nav></div>
 <div id="panel" hidden><div class="row"><button id="back"></button><input type="date" id="day" aria-label="Tanggal rekap"></div><h2 id="title"></h2><div id="list"></div><button id="add">＋ Tambah dzikir</button></div>

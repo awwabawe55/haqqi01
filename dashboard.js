@@ -1,3 +1,5 @@
+import {nasihat} from './nasihat.js'
+let offAdvice
 import {navigasi} from './navigasi.js'
 import {session} from './cepat.js?v=4.4'
 let live
@@ -152,7 +154,7 @@ import('./'+key+'.js?v=4').then(m=>{
 el('back').onclick=()=>navigate(-1)
 show(route())
 login.onclick=()=>msg('Firebase sedang dimuat. Coba lagi sebentar.')
-import('./firebase.js?v=4.4').then(m=>m.connect({el,msg,login,ready:(u,fire,store)=>{live?.clear();live=session(fire);user=u;F=live.api;db=store;show(route());if(u)warm()}})).catch(()=>msg('Periksa file firebase.js.'))
+import('./firebase.js?v=4.4').then(m=>m.connect({el,msg,login,ready:(u,fire,store)=>{offAdvice?.();live?.clear();live=session(fire);user=u;F=live.api;db=store;offAdvice=nasihat(el,u,F,db);show(route());if(u)warm()}})).catch(()=>msg('Periksa file firebase.js.'))
 
 let started=false
 function warm(){
