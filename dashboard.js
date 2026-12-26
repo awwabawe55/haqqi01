@@ -7,26 +7,30 @@ day.value=day.max=now
 const calendar=el('today').closest('section')
 calendar.className='hqWeek'
 calendar.setAttribute('aria-label','Kalender mingguan')
-calendar.innerHTML=`<div class="wkHead"><b aria-live="polite"></b><div>
+calendar.innerHTML=`<div class="wkHead"><b aria-live="polite"></b><span class="wkClock"><span id="wkTime"></span> WIB</span><div>
 <button type="button" aria-label="Pekan sebelumnya">‹</button>
 <button type="button">Hari ini</button>
 <button type="button" aria-label="Pekan berikutnya">›</button>
 </div></div><ol></ol>`
 const skin=document.createElement('style')
 skin.textContent=`
-section.hqWeek{display:block;color:#103f34;background:linear-gradient(110deg,#f1fbf6,#e0f4ec);border:1px solid #cee7dc;border-radius:20px;margin:20px 0 14px;padding:16px 20px;box-shadow:0 4px 16px #05493406}
+section.hqWeek{display:block;color:#103f34;background:linear-gradient(110deg,#f1fbf6,#e0f4ec);border:1px solid #cee7dc;border-radius:15px;margin:14px 0 10px;padding:8px 14px;box-shadow:0 4px 16px #05493406}
 .wkHead,.wkHead div{display:flex;align-items:center;justify-content:space-between;gap:5px}
-.wkHead b{font-size:clamp(16px,2.6vw,21px);letter-spacing:-.4px}
+.wkHead b{font-size:17px;letter-spacing:-.4px}
 .wkHead div{flex-shrink:0}
-.wkHead button{display:grid;place-items:center;background:#ffffffb8;border:1px solid #cee7dc;border-radius:11px;min-width:36px;height:36px;padding:0 7px;color:#075542;font:22px/1 system-ui;touch-action:manipulation}
+.wkHead button{display:grid;place-items:center;background:#ffffffb8;border:1px solid #cee7dc;border-radius:11px;min-width:32px;height:30px;padding:0 7px;color:#075542;font:22px/1 system-ui;touch-action:manipulation}
 .wkHead button:nth-child(2){font:600 12px system-ui}
 .wkHead button:hover{background:white}
-.hqWeek ol{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));margin:13px 0 0;padding:0;list-style:none}
-.hqWeek li{display:grid;justify-items:center;gap:4px;width:96%;max-width:64px;justify-self:center;padding:10px 0;border-radius:16px;font-size:13px;color:#48695e;font-weight:500}
-.hqWeek time{font-size:22px;font-weight:650;line-height:1.2;color:#103f34;font-variant-numeric:tabular-nums}
+.hqWeek ol{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));margin:5px 0 0;padding:0;list-style:none}
+.hqWeek li{display:grid;justify-items:center;gap:1px;width:96%;max-width:48px;justify-self:center;padding:4px 0;border-radius:11px;font-size:12px;line-height:15px;color:#48695e;font-weight:500}
+.hqWeek time{font-size:17px;font-weight:650;line-height:1.2;color:#103f34;font-variant-numeric:tabular-nums}
 .hqWeek li[aria-current]{background:#08654c;color:white;box-shadow:0 3px 7px #00543820}
 .hqWeek li[aria-current] time{color:white}
-@media(max-width:520px){section.hqWeek{padding:11px 8px;border-radius:16px}.wkHead{padding-left:4px}.wkHead div{gap:3px}.wkHead button{min-width:32px;padding:0 5px}.hqWeek li{font-size:12px;border-radius:12px;padding:9px 0}.hqWeek time{font-size:19px}}
+.wkClock{display:flex;align-items:center;gap:5px;margin-right:auto;margin-left:7px;border-left:1px solid #b2d6c9;padding-left:12px;font:600 10px system-ui;color:#426b60;white-space:nowrap}
+#wkTime{font:700 16px system-ui;font-variant-numeric:tabular-nums;color:#076149}
+@media(max-width:540px){.wkHead b{font-size:14px}.wkClock{margin-left:0;padding-left:6px;gap:3px}#wkTime{font-size:14px}.wkHead button{min-width:30px;height:32px}}
+@media(max-width:405px){.wkHead{display:grid;grid-template-columns:1fr auto;gap:0}.wkHead div{grid-column:2;grid-row:1/3}.wkClock{border:0;padding:0}#wkTime{font-size:13px}}
+@media(max-width:520px){section.hqWeek{padding:7px 6px;border-radius:16px}.wkHead{padding-left:4px}.wkHead div{gap:3px}.wkHead button{min-width:32px;padding:0 5px}.hqWeek li{font-size:12px;border-radius:12px;padding:4px 0}.hqWeek time{font-size:16px}}
 `
 document.head.append(skin)
 const labels=['Sen','Sel','Rab','Kam','Jum','Sab','Ahd']
@@ -62,11 +66,13 @@ calendar.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{
  offset=i===1?0:offset+i-1
  drawWeek()
 })
+const wib=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit',hourCycle:'h23'})
 function clock(){
  clearTimeout(timer)
  const current=date()
  if(current!==now){now=day.max=day.value=current;offset=0;drawWeek()}
- timer=setTimeout(clock,oneDay-(Date.now()+7*3600000)%oneDay+50)
+ el('wkTime').textContent=wib.format(new Date())
+ if(!document.hidden)timer=setTimeout(clock,60000-Date.now()%60000+30)
 }
 drawWeek();clock()
 document.addEventListener('visibilitychange',clock)
