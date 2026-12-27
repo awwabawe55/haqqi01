@@ -24,13 +24,13 @@ function syncing(delta){
  const label=document.getElementById('sync')
  if(label)label.textContent=pending?'Menyinkronkan '+pending+' perubahan… Jangan tutup tab.':''
 }
-export function form(title,fields,submit){
+export function form(title,fields,submit,setup){
  const dlg=add(document.body,'dialog','','hdialog'),f=add(dlg,'form'),inputs={}
  add(f,'h2',title)
  for(const [key,name,type='text',val='',min,max] of fields){
   const lab=add(f,'label',name.replace(/^\?/,'')),choices=Array.isArray(type)
   const i=inputs[key]=add(lab,choices?'select':type==='textarea'?'textarea':'input')
-  if(choices)type.forEach(v=>add(i,'option',v).value=v)
+  if(choices)type.forEach(v=>add(i,'option',v.name??v).value=v.key??v)
   else if(type!=='textarea')i.type=type
   i.value=val;i.required=!name.startsWith('?')
   if(min!=null)i.min=min
@@ -67,7 +67,7 @@ export function form(title,fields,submit){
    }finally{syncing(-1)}
   }catch(err){error.textContent=err.message;save.disabled=false}
  }
- dlg.onclose=()=>dlg.remove();dlg.showModal()
+ setup?.(inputs);dlg.onclose=()=>dlg.remove();dlg.showModal()
 }
 export const id=()=>crypto.randomUUID()
 export const rp=n=>'Rp'+n.toLocaleString('id-ID')

@@ -98,6 +98,8 @@ icons.splice(8,0,'M9 16a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0 M22 16a3.5 3.5 0 1 1
 names.splice(9,0,'Target')
 pages.splice(9,0,'target')
 icons.splice(9,0,'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M18 12a6 6 0 1 1-12 0 6 6 0 1 1 12 0 M14 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0')
+names[3]='Keuangan'
+for(const list of [names,icons,pages])list.splice(4,1)
 const layout=document.createElement('style')
 layout.textContent='#grid{grid-template-columns:repeat(4,minmax(0,1fr))}#grid button:last-child{display:grid;grid-column:auto;justify-content:normal}#grid button{overflow-wrap:anywhere;min-width:0}@media(max-width:840px){#grid{grid-template-columns:repeat(2,minmax(0,1fr))}}'
 document.head.append(layout)
@@ -109,7 +111,7 @@ const paintBar=navigasi(names,icons,navigate,()=>{
 const homeTitle=document.title
 function route(){
  const key=location.hash.slice(1).toLowerCase()
- const i=pages.indexOf(key==='tasbihdigital'?'tasbih':key)
+ const i=pages.indexOf(key==='hutang'?'keuangan':key==='tasbihdigital'?'tasbih':key)
  if(i<0&&location.hash)history.replaceState(null,'',address(-1))
  return i
 }
@@ -145,7 +147,7 @@ const key=pages[i]
 msg('Memuat '+names[i]+'…')
 import('./'+key+'.js?v=4').then(m=>{
  if(token!==version)return
- const ctx={el,msg,day,user,db,F,date,now,active:()=>token===version}
+ const ctx={openDebt:location.hash.toLowerCase()==="#hutang",el,msg,day,user,db,F,date,now,active:()=>token===version}
  msg('')
  m.setup?.(ctx)
  stop=m.render(ctx)

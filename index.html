@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#064c3b">
 <title>HAQQI · Personal Life Management</title>
-<meta name="haqqi-version" content="4.9.9">
+<meta name="haqqi-version" content="5.1.0">
 <script>
 const release=document.querySelector('meta[name="haqqi-version"]').content
 const url=new URL(location.href)
@@ -59,6 +59,12 @@ main>header{flex-wrap:wrap}
  #login{grid-column:2;grid-row:1/3;align-self:center;padding:10px 12px;min-height:40px;max-width:42vw;font-size:13px}
  #accountLabel:empty+#login{font-size:12px;padding:8px}
 }
+</style><style>
+#list .finTabs,.finActions{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin:8px 0 12px}
+#list .finTabs button,.finActions button{min-height:44px;padding:9px 5px;font-size:14px;line-height:1.25;overflow-wrap:anywhere;border-radius:11px}
+.finActions{grid-template-columns:repeat(2,minmax(0,1fr))}
+.finActions button{text-align:left;padding:12px}
+@media(max-width:580px){#list .finTabs{grid-template-columns:1fr 1fr}#list .finTabs button{min-height:39px;font-size:13px}}
 </style></head>
 <body>
 <main>

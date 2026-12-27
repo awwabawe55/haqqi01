@@ -1,6 +1,6 @@
 import {mount,add,btn,box,row,metrics,table,sum,rp,pick} from './inti.js'
 import {calculate} from './ngaji.js'
-import {balance,ledger, wallets} from './keuangan.js'
+import {balance,ledger, wallets,financeRows} from './keuangan.js'
 import {remaining} from './hutang.js'
 import {defaults} from './ibadah.js'
 import {items,due} from './daftar.js'
@@ -24,11 +24,12 @@ export function summarize(data,year,today){
  })
  const totals=['Total',...headers.slice(1).map((_,i)=>sum(monthly,x=>x[i+1]))]
  function sheets(){
+  const journal=ledger(data)
   const out={'Rekap':[headers,...monthly,totals],
   'Tasbih':[['Tanggal',...data.tasbih.map(x=>x.nama)],...dates.map(d=>[d,...data.tasbih.map(x=>x[d]||0)])],
   'Ngaji':[['Tanggal','Surah','Ayat','Juz','Halaman','Jumlah halaman','Selisih juz','Khatam'],...ng.map(x=>[x.id,x.surah,x.ayat,x.juz,x.hal,x.pages,x.juzDiff,x.khatam])],
-  'Keuangan':[['Tanggal','Jenis','Dompet','Nominal','Kategori','Catatan'],...tx.map(x=>[x.date,x.kind,x.wallet,x.amount,x.category,x.note])],
-  'Saldo':[['Periode',...wallets],['Sebelum Januari',...balance(data,year+'-00')],...monthKeys.map(m=>[m,...balance(data,m+'-31')])],
+  'Keuangan':financeRows(tx),
+  'Saldo':[['Periode',...wallets(data).map(w=>w.name)],['Sebelum Januari',...balance(data,year+'-00',journal)],...monthKeys.map(m=>[m,...balance(data,m+'-31',journal)])],
   'Pinjaman':[['Tanggal','Jenis','Nama','Nominal','Jatuh tempo','Sisa akhir periode','Keterangan'],...data.hutang.filter(x=>x.date.slice(0,4)<=year).map(x=>[x.date,x.kind,x.name,x.amount,x.due,x.amount-sum(Object.values(x.pays).filter(p=>p.date.slice(0,4)<=year),p=>p.amount),x.note])],
   'Kegiatan':[['Tanggal','Kegiatan','Kategori','Mulai','Selesai','Menit','Catatan'],...events.map(x=>[x.date,x.name,x.category,x.start,x.end,x.minutes,x.note])]}
   for(const k of ['ibadah','checklist'])out[k]=[['Tanggal',...tasks[k].map(x=>x.group+' · '+x.name)],...dates.map(d=>[d,...tasks[k].map(x=>marks[k].get(d)?.[x.id]?1:d<=today&&due(x,d)?0:'')])]
