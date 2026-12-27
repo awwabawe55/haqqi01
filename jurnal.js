@@ -11,7 +11,7 @@ export function render(ctx){
   btn(top,'Hari ini',()=>go(ctx.date()))
   btn(top,entry?'Edit jurnal':'＋ Isi jurnal',()=>{
    const prompts=entry?.answers??questions
-   const fields=prompts.map((q,i)=>['q'+i,'?'+q.name,'textarea',q.answer||''])
+   const fields=prompts.map((q,i)=>['q'+i,'?'+(i+1)+'. '+q.name,'textarea',q.answer||''])
    form('Jurnal · '+fmt(d),[...fields,['note','?Catatan pribadi (opsional)','textarea',entry?.note]],v=>{
     const answers=prompts.map(({name},i)=>({name,answer:v['q'+i]}))
     return save('jurnal',d,{answers,note:v.note})
@@ -24,11 +24,21 @@ export function render(ctx){
   const b=box(root,fmt(d))
   if(!entry)add(b,'p','Semua jawaban boleh dikosongkan. Kamu juga bisa menulis catatan saja.')
   else{
-   for(const q of entry.answers){
-    add(b,'small',q.name)
-    add(b,'p',q.answer||'—').style.whiteSpace='pre-wrap'
-   }
-   if(entry.note)add(b,'p',entry.note).style.whiteSpace='pre-wrap'
+   add(b,'style',`
+    #list .jrPair{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 9px;padding:10px 0;border-top:1px solid var(--navLine);font-size:14px;line-height:1.5;overflow-wrap:anywhere}
+    #list .jrNumber{grid-row:1/3;align-self:start;text-align:center;min-width:22px;line-height:22px;border-radius:12px;font-size:12px;background:var(--navSoft);color:var(--navFg);font-weight:700}
+    #list .jrText{white-space:pre-wrap;overflow-wrap:anywhere}
+    #list .jrNote{margin:4px 0 12px;padding:10px 12px;background:var(--navSoft);color:var(--navFg);border-radius:10px;font-size:14px;line-height:1.55}
+   `)
+   entry.answers.forEach((q,i)=>{
+    const pair=add(b,'div','','jrPair')
+    add(pair,'span',String(i+1),'jrNumber')
+    add(pair,'strong',q.name)
+    add(pair,'div',q.answer||'Belum dijawab','jrText')
+   })
+   const note=add(b,'div','','jrNote')
+   add(note,'strong','Catatan pribadi')
+   add(note,'div',entry.note||'Belum ada catatan.','jrText')
    del(b,'jurnal',d,'Hapus jurnal '+fmt(d)+'?')
   }
   function edit(q={}){
