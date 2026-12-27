@@ -47,13 +47,16 @@ export function render(ctx){
   if(!entry)add(b,'p','Semua kolom boleh dikosongkan. Kamu juga bisa menulis catatan saja.')
   else{
    entry.answers.forEach(q=>{
+    if(!q.answer?.trim())return
     const pair=add(b,'div','','jrPair')
     add(pair,'span',q.name,'jrLabel')
-    add(pair,'div',q.answer||'Belum diisi','jrText')
+    add(pair,'div',q.answer,'jrText')
    })
-   const note=add(b,'div','','jrNote')
+   if(entry.note?.trim()){
+    const note=add(b,'div','','jrNote')
    add(note,'span','Catatan pribadi','jrLabel')
-   add(note,'div',entry.note||'Belum ada catatan.','jrText')
+   add(note,'div',entry.note,'jrText')
+   }
    del(b,'jurnal',d,'Hapus jurnal '+fmt(d)+'?')
   }
   function edit(q={}){
