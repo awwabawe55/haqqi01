@@ -6,7 +6,7 @@ export function due(x,d){
 }
 export function items(data,k,defaults){
  const custom=data[k+'Item']
- return [...defaults.filter(x=>!custom.some(v=>v.id===x.id)),...custom].sort((a,b)=>a.order-b.order)
+ return [...defaults.filter(x=>!custom.some(v=>v.id===x.id)),...custom].filter(x=>!x.deleted).sort((a,b)=>a.order-b.order)
 }
 export function list(ctx,k,defaults){
  return mount(ctx,[k,k+'Item'],({root,data,state,redraw,save,remove,safe})=>{

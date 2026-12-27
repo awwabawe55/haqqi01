@@ -17,7 +17,7 @@ export function summarize(data,year,today){
   marks[k]=new Map(data[k].map(x=>[x.id,x]))
   tasks[k]=items(data,k,k==='ibadah'?defaults:[])
  }
- const counts=(k,d)=>Object.entries(marks[k].get(d)||{}).filter(([key,value])=>value===true).length
+ const counts=(k,d)=>tasks[k].filter(x=>marks[k].get(d)?.[x.id]===true).length
  const daily=dates.map(d=>[d,sum(data.tasbih,x=>x[d]||0),counts('ibadah',d),counts('checklist',d)])
  const headers=['Bulan','Dzikir','Halaman','Khatam','Ibadah dicentang','Kegiatan dicentang','Durasi (menit)','Masuk','Keluar']
  const monthly=monthKeys.map(m=>{

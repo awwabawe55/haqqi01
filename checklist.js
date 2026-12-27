@@ -13,36 +13,39 @@ export function sheet(all,marks,m){
  const ds=dates(m)
  return [['Aktivitas','Kelompok',...ds,'Selesai','Belum'],...matrix(all,marks,m).map(r=>[r.x.name,r.x.group,...r.cells.map(v=>v??''),r.done,r.left])]
 }
-export function render(ctx){return mount(ctx,['checklist','checklistItem'],({root,data,state,redraw,save,safe})=>{
+export const render=ctx=>renderList(ctx,'checklist',[])
+export function renderList(ctx,k,defaults){return mount(ctx,[k,k+'Item'],({root,data,state,redraw,save,safe})=>{
  const d=state.date,m=d.slice(0,7),y=m.slice(0,4),today=ctx.date()
  const top=calendar(root,state,ctx,redraw,true)
- const all=items(data,'checklist',[]),marks=new Map(data.checklist.map(x=>[x.id,x]))
+ const worship=k==='ibadah',noun=worship?'Ibadah':'Kegiatan'
+ const all=items(data,k,defaults),marks=new Map(data[k].map(x=>[x.id,x]))
  const ds=dates(m),rows=matrix(all,marks,m)
  function edit(x={},template=''){
-  form(x.id?'Edit kegiatan':'Tambah kegiatan',[
-   ['name','Aktivitas','text',x.name||template],['group','Kelompok','text',x.group||(template?'Konten':'Pribadi')],
+  form((x.id?'Edit ':'Tambah ')+noun.toLowerCase(),[
+   ['name',noun,'text',x.name||template],['group','Kelompok','text',x.group||(worship?'Amalan lain':template?'Konten':'Pribadi')],
    ['repeat','Jadwal',['Harian','Sekali','Senin dan Kamis',...days],x.repeat||'Harian'],
    ['start','Tanggal mulai','date',x.start||(state.monthly?ds[0]:d)],
    ['order','Urutan','number',x.order??all.length+1,0]
-  ],v=>save('checklistItem',x.id||id(),{...v,end:x.end||''}))
+  ],v=>save(k+'Item',x.id||id(),{...v,end:x.end||''}))
  }
- btn(top,'＋ Kegiatan',()=>edit(),'primary')
+ btn(top,'＋ '+noun,()=>edit(),'primary')
  const active=state.monthly?rows:rows.filter(r=>r.cells[+d.slice(-2)-1]!==null)
  const done=active.reduce((n,r)=>n+(state.monthly?r.done:r.cells[+d.slice(-2)-1]),0)
  const left=state.monthly?rows.reduce((n,r)=>n+r.left,0):active.length-done
  metrics(root,[['Selesai',done],['Belum',left],['Progres',done+left?Math.round(done*100/(done+left))+'%':'—']])
+ const labels=new Map(ds.map(day=>[day,fmt(day)]))
  function mark(parent,x,date,checked){
   const c=add(parent,'input')
   c.type='checkbox';c.checked=checked
-  c.setAttribute('aria-label',x.name+' · '+fmt(date))
+  c.setAttribute('aria-label',x.name+' · '+labels.get(date))
   c.onchange=()=>{
    const value=c.checked
-   state.scroll=wrap?.scrollLeft||0
-   safe(()=>save('checklist',date,{[x.id]:value},true))
+   state.scroll=wrap?.scrollLeft||0;state.vertical=wrap?.scrollTop||0
+   safe(()=>save(k,date,{[x.id]:value},true))
   }
  }
  let wrap
- if(!active.length)add(root,'p','Tidak ada jadwal pada periode ini. Pilih ＋ Kegiatan atau gunakan contoh di bawah.')
+ if(!active.length)add(root,'p','Belum ada jadwal. Pilih ＋ '+noun+'.')
  if(state.monthly&&rows.length){
   add(root,'p','Geser tabel untuk melihat tanggal lain. Kolom Belum mencakup semua jadwal bulan ini, termasuk hari mendatang.')
   add(root,'style',`
@@ -59,14 +62,26 @@ export function render(ctx){return mount(ctx,['checklist','checklistItem'],({roo
   `)
   wrap=add(root,'div','','hscroll checkMonth')
   const t=add(wrap,'table'),head=add(t,'tr')
-  add(head,'th','Aktivitas')
+  add(head,'th',noun)
   for(const date of ds){
    const cell=add(head,'th','',date===today?'now':'')
    add(cell,'small',days[new Date(date+'T12:00Z').getUTCDay()].slice(0,3))
    add(cell,'div',+date.slice(-2))
   }
   add(head,'th','Selesai');add(head,'th','Belum')
-  for(const {x,cells,done,left} of rows){
+  const sets=new Map()
+  for(const entry of rows){
+   const group=worship?entry.x.group:''
+   if(!sets.has(group))sets.set(group,[])
+   sets.get(group).push(entry)
+  }
+  for(const [group,entries] of sets){
+   if(worship){
+    const section=add(t,'tr'),first=add(section,'td',group)
+    first.style.cssText='background:#08634f;color:white;font-weight:700;padding:7px'
+    const filler=add(section,'td');filler.colSpan=ds.length+2;filler.style.background='#dff1e8'
+   }
+   for(const {x,cells,done,left} of entries){
    const tr=add(t,'tr')
    btn(add(tr,'td'),x.name,()=>edit(x))
    cells.forEach((v,i)=>{
@@ -76,8 +91,10 @@ export function render(ctx){return mount(ctx,['checklist','checklistItem'],({roo
    })
    add(tr,'td',done);add(tr,'td',left)
   }
+  }
+  wrap.scrollTop=state.vertical||0
   wrap.scrollLeft=state.scroll??(today.startsWith(m)?Math.max(0,(+today.slice(-2)-3)*42):0)
-  wrap.onscroll=()=>{if(wrap.isConnected)state.scroll=wrap.scrollLeft}
+  wrap.onscroll=()=>{if(wrap.isConnected){state.scroll=wrap.scrollLeft;state.vertical=wrap.scrollTop}}
  }else if(!state.monthly){
   for(const group of new Set(active.map(r=>r.x.group))){
    const b=box(root,group)
@@ -89,7 +106,7 @@ export function render(ctx){return mount(ctx,['checklist','checklistItem'],({roo
   }
  }
  const templates=['Posting Sosmed','Desain Konten'].filter(name=>!all.some(x=>x.name.toLowerCase()===name.toLowerCase()))
- if(templates.length){
+ if(!worship&&templates.length){
   const r=row(root);add(r,'small','Contoh')
   for(const name of templates)btn(r,'＋ '+name,()=>edit({},name))
  }
@@ -99,9 +116,24 @@ export function render(ctx){return mount(ctx,['checklist','checklistItem'],({roo
   const r=row(admin);add(r,'span',x.name+' · '+x.repeat+(x.end?' · Nonaktif':''))
   btn(r,'Edit',()=>edit(x))
   const stop=state.monthly&&today.startsWith(m)?today:d
-  btn(r,x.end?'Aktifkan':'Hentikan',()=>{if(confirm(x.end?'Aktifkan kembali jadwal ini?':'Hentikan mulai '+fmt(stop)+'? Centang lama tetap tersimpan.'))safe(()=>save('checklistItem',x.id,{end:x.end?'':stop},true))})
+  if(!worship)btn(r,'Hapus',()=>{
+   if(confirm('Hapus “'+x.name+'” dari daftar dan rekap? Centang lama bisa dipulihkan di Kelola jadwal.'))safe(()=>save(k+'Item',x.id,{deleted:true},true))
+  },'danger')
+  btn(r,x.end?'Aktifkan':'Hentikan',()=>{if(confirm(x.end?'Aktifkan kembali jadwal ini?':'Hentikan mulai '+fmt(stop)+'? Centang lama tetap tersimpan.'))safe(()=>save(k+'Item',x.id,{...x,end:x.end?'':stop},true))})
+ }
+ admin.open=!!state.admin
+ admin.ontoggle=()=>{if(admin.isConnected)state.admin=admin.open}
+ if(!worship){
+  const removed=data.checklistItem.filter(x=>x.deleted)
+  if(removed.length){
+   const trash=add(admin,'details');add(trash,'summary','Terhapus · '+removed.length)
+   for(const x of removed){
+    const r=row(trash);add(r,'span',x.name)
+    btn(r,'Pulihkan',()=>safe(()=>save(k+'Item',x.id,{deleted:false},true)))
+   }
+  }
  }
  const out=row(root)
- btn(out,'Excel '+m,()=>download({Ceklist:sheet(all,marks,m)},'Ceklist-'+m))
- btn(out,'Excel '+y,()=>download(Object.fromEntries(months.map((name,i)=>[name,sheet(all,marks,y+'-'+String(i+1).padStart(2,'0'))])),'Ceklist-'+y))
+ btn(out,'Excel '+m,()=>download({Ceklist:sheet(all,marks,m)},'Ceklist-'+noun+'-'+m))
+ btn(out,'Excel '+y,()=>download(Object.fromEntries(months.map((name,i)=>[name,sheet(all,marks,y+'-'+String(i+1).padStart(2,'0'))])),'Ceklist-'+noun+'-'+y))
 })}

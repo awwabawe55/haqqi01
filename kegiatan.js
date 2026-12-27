@@ -21,7 +21,7 @@ export function render(ctx){return mount(ctx,['kegiatan'],({root,data,state,redr
    ['category','?Kategori','text',x.category||''],['name','Aktivitas','text',x.name||''],
    ['note','?Catatan','textarea',x.note||''],
    ['priority','Prioritas',['Tinggi','Sedang','Rendah'],x.priority||'Sedang'],
-   ['status','Status',['Belum selesai','Dalam proses','Selesai'],x.status||'Belum selesai'],
+   ['status','Status',['Belum mulai','Dalam proses','Belum selesai','Selesai'],x.status||(x.id?'Belum selesai':'Belum mulai')],
    ['start','?Jam mulai (opsional)','time',x.start||''],['end','?Jam selesai (opsional, bisa lewat tengah malam)','time',x.end||'']
   ],v=>{
    v.minutes=minutes(v.start,v.end)
@@ -36,7 +36,7 @@ export function render(ctx){return mount(ctx,['kegiatan'],({root,data,state,redr
  }
  btn(top,'＋ Aktivitas',()=>edit(),'primary')
  const n=rows.filter(finished).length
- metrics(root,[['Jumlah tugas',rows.length],['Selesai',n],['Belum selesai',rows.length-n]])
+ metrics(root,[['Jumlah tugas',rows.length],['Selesai',n],['Belum tuntas',rows.length-n]])
  const total=sum(rows,x=>x.minutes||0)
  if(total)add(root,'p','Durasi tercatat · '+duration(total))
  const filters=row(root)
@@ -46,23 +46,43 @@ export function render(ctx){return mount(ctx,['kegiatan'],({root,data,state,redr
   s.value=state[key]||values[0][0]
   s.onchange=()=>{state[key]=s.value;redraw()}
  }
- const cats=[...new Set(rows.map(x=>x.category).filter(Boolean))].sort()
- if(!cats.includes(state.cat))state.cat=''
- select('filter','Status',['Semua','Belum selesai','Dalam proses','Selesai'].map(v=>[v,v]))
- select('cat','Kategori',[['','Semua kategori'],...cats.map(v=>[v,v])])
- const visible=rows.filter(x=>(!state.cat||x.category===state.cat)&&(!state.filter||state.filter==='Semua'||(state.filter==='Belum selesai'?!finished(x):x.status===state.filter)))
- if(!visible.length)add(root,'p',rows.length?'Tidak ada aktivitas sesuai filter.':'Belum ada aktivitas. Tekan ＋ Aktivitas untuk membuat rencana.')
- let day
+ const key=x=>(x.category||'').trim().toLowerCase()||'-'
+ const cats=new Map(rows.map(x=>[key(x),(x.category||'').trim()||'Tanpa kategori']))
+ if(!cats.has(state.cat))state.cat=''
+ select('filter','Status',['Semua','Belum mulai','Dalam proses','Belum selesai','Selesai'].map(v=>[v,v]))
+ select('cat','Kategori',[['','Semua kategori'],...[...cats].sort((a,b)=>a[1].localeCompare(b[1],'id'))])
+ const visible=rows.filter(x=>(!state.cat||key(x)===state.cat)&&(!state.filter||state.filter==='Semua'||(x.status||'Belum selesai')===state.filter))
+ if(!visible.length)add(root,'p','Tidak ada aktivitas pada pilihan ini.')
+ add(root,'style',`
+ #list .taskSet{background:white;border:1px solid #dceae1;border-radius:12px;overflow:hidden;margin:6px 0;overflow-wrap:anywhere}
+ #list .taskSet h4{font-size:13px;color:#075441;background:#e7f5ee;margin:0;padding:6px 11px}
+ #list .taskEntry{display:flex;align-items:center;gap:6px;padding:6px 10px}
+ #list .taskEntry+.taskEntry{border-top:1px solid #edf2ee}
+ #list .taskEntry label{flex:1;min-width:0;display:flex;gap:8px;align-items:center;cursor:pointer}
+ #list .taskEntry input{width:19px;height:19px;margin:0;accent-color:#087353;flex:none}
+ #list .taskEntry b{font-size:14px}
+ #list .taskEntry small,#list .taskEntry p{display:block;font-size:12px;margin:2px 0;line-height:1.35}
+ #list .taskEntry button{font-size:13px;padding:6px 9px;min-height:35px;border-radius:9px}
+ @media(max-width:480px){#list .taskEntry{gap:4px;padding:6px}#list .taskEntry button{padding:6px}}
+ `)
+ const grouped=new Map()
  for(const x of visible){
-  if(state.monthly&&day!==x.date){day=x.date;btn(row(root),fmt(day),()=>{state.date=x.date;state.monthly=false;redraw()})}
-  const b=box(root),r=row(b),lab=add(r,'label'),check=add(lab,'input')
-  check.type='checkbox';check.checked=finished(x)
-  check.onchange=()=>safe(()=>save('kegiatan',x.id,{status:check.checked?'Selesai':'Belum selesai'},true))
-  add(lab,'b',x.name)
-  btn(r,'Edit',()=>edit(x));del(r,'kegiatan',x.id)
+  if(!grouped.has(key(x)))grouped.set(key(x),[])
+  grouped.get(key(x)).push(x)
+ }
+ for(const [k,group] of grouped){
+  const block=add(root,'div','','taskSet')
+  add(block,'h4',cats.get(k)+' · '+group.filter(finished).length+'/'+group.length+' selesai')
+  for(const x of group){
+   const r=add(block,'div','','taskEntry'),lab=add(r,'label'),check=add(lab,'input'),b=add(lab,'span')
+   check.type='checkbox';check.checked=finished(x)
+   check.onchange=()=>safe(()=>save('kegiatan',x.id,check.checked?{status:'Selesai',previous:x.status||'Belum selesai'}:{status:x.previous||'Belum selesai'},true))
+   add(b,'b',x.name)
+   btn(r,'Edit',()=>edit(x));del(r,'kegiatan',x.id)
   const time=x.start&&x.end?x.start+' – '+x.end+(x.end<x.start?' (+1 hari)':'')+' · '+duration(x.minutes||0):x.start?'Mulai '+x.start:x.end?'Selesai '+x.end:''
-  add(b,'small',[x.category,x.priority&&'Prioritas '+x.priority,x.status||'Belum selesai',time].filter(Boolean).join(' · '))
+  add(b,'small',[state.monthly&&fmt(x.date),x.priority&&'Prioritas '+x.priority,x.status||'Belum selesai',time].filter(Boolean).join(' · '))
   if(x.note)add(b,'p',x.note).style.whiteSpace='pre-wrap'
+ }
  }
  const out=row(root)
  btn(out,'Excel '+m,()=>download({Aktivitas:[taskHeaders,...data.kegiatan.filter(x=>x.date.startsWith(m)).sort(order).map(taskRow)]},'Kegiatan-'+m))
