@@ -38,15 +38,27 @@ export function render(ctx){
   groups.forEach((g,i)=>btn(top,['Mendatang','Lewat'][i]+' · '+g.length,()=>{state.past=i;redraw()},(state.past||0)===i?'primary':''))
   const list=groups[state.past||0].sort((a,b)=>(a.show+a.time).localeCompare(b.show+b.time)*(state.past?-1:1))
   if(!list.length)add(root,'p','Belum ada agenda di sini.')
+  add(root,'style',`
+  #list .agCompact{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 10px;margin:6px 0;padding:10px 12px;border-radius:12px}
+  #list .agInfo{min-width:0;overflow-wrap:anywhere}
+  #list .agTitle,#list .agTools{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  #list .agCompact h3,#list .agCompact p,#list .agCompact small{margin:0;padding:0;line-height:1.35}
+  #list .agCompact small,#list .agCompact p{display:block;margin-top:3px}
+  #list .agCompact h3{font-size:16px;min-width:0}
+  #list .agCompact strong{font-size:13px}
+  #list .agTools button{min-height:36px;padding:5px 10px;margin:0}
+  @media(max-width:540px){#list .agCompact{grid-template-columns:1fr}#list .agTools{justify-content:flex-end}}
+  `)
   for(const x of list){
-   const n=distance(x.show,today),b=box(root,''),r=row(b)
+   const n=distance(x.show,today),card=add(root,'article','','hbox agCompact'),b=add(card,'div','','agInfo'),r=add(b,'div','','agTitle')
    const badge=add(r,'strong',n<0?-n+' hari lalu':n===0?'Hari ini':n===1?'Besok':n+' hari lagi')
-   badge.style.cssText='background:var(--navSoft);color:var(--navFg);padding:6px 10px;border-radius:10px'
+   badge.style.cssText='background:var(--navSoft);color:var(--navFg);padding:3px 7px;border-radius:10px'
+   add(r,'h3',x.name)
    if(n>=0&&n<=x.remind)add(r,'small','Pengingat · '+(n?'Siapkan agenda':'Agenda hari ini'))
-   add(b,'h3',x.name)
+
    add(b,'small',[fmt(x.show),x.time,x.category,x.repeat].filter(Boolean).join(' · '))
    if(x.note)add(b,'p',x.note).style.whiteSpace='pre-wrap'
-   const actions=row(b)
+   const actions=add(card,'div','','agTools')
    btn(actions,'Edit',()=>editor(save,today,x))
    del(actions,'agenda',x.id,x.repeat==='Sekali'?'Hapus agenda ini?':'Hapus seluruh rangkaian agenda ini?')
   }

@@ -1,5 +1,5 @@
 import {mount,add,row,box,btn,form,id,pick,fmt,excel} from './inti.js'
-const initial=['Apakah aku melakukan kebaikan hari ini?','Apakah aku menyelesaikan pekerjaan penting?','Apakah aku belajar sesuatu hari ini?'].map((name,i)=>({id:'q'+i,name,choices:'Ya, Tidak',created:i}))
+const initial=['Apakah aku melakukan kebaikan hari ini?','Apakah aku menyelesaikan pekerjaan penting?','Apakah aku belajar sesuatu hari ini?'].map((name,i)=>({id:'q'+i,name,created:i}))
 export function render(ctx){
  return mount(ctx,['jurnal','jurnalItem'],({root,data,state,save,redraw,del,safe})=>{
   const changes=data.jurnalItem.filter(x=>x.id.startsWith('jurnal-'))
@@ -11,21 +11,22 @@ export function render(ctx){
   btn(top,'Hari ini',()=>go(ctx.date()))
   btn(top,entry?'Edit jurnal':'＋ Isi jurnal',()=>{
    const prompts=entry?.answers??questions
-   const fields=prompts.map((q,i)=>{
-    const options=q.choices?.split(',').map(v=>v.trim()).filter(Boolean)
-    return ['q'+i,'?'+q.name,options?.length?[{key:'',name:'Lewati'},...options]:'text',q.answer||'']
-   })
+   const fields=prompts.map((q,i)=>['q'+i,'?'+q.name,'textarea',q.answer||''])
    form('Jurnal · '+fmt(d),[...fields,['note','?Catatan pribadi (opsional)','textarea',entry?.note]],v=>{
-    const answers=prompts.map(({name,choices},i)=>({name,choices:choices||'',answer:v['q'+i]}))
+    const answers=prompts.map(({name},i)=>({name,answer:v['q'+i]}))
     return save('jurnal',d,{answers,note:v.note})
-   })
+   },inputs=>prompts.forEach((_,i)=>{
+    const a=inputs['q'+i]
+    a.placeholder='Tulis jawaban (opsional)'
+    a.style.cssText='min-height:44px;height:52px;resize:vertical'
+   }))
   },'primary')
   const b=box(root,fmt(d))
   if(!entry)add(b,'p','Semua jawaban boleh dikosongkan. Kamu juga bisa menulis catatan saja.')
   else{
    for(const q of entry.answers){
     add(b,'small',q.name)
-    add(b,'p',q.answer||'—')
+    add(b,'p',q.answer||'—').style.whiteSpace='pre-wrap'
    }
    if(entry.note)add(b,'p',entry.note).style.whiteSpace='pre-wrap'
    del(b,'jurnal',d,'Hapus jurnal '+fmt(d)+'?')
@@ -33,7 +34,6 @@ export function render(ctx){
   function edit(q={}){
    form(q.id?'Edit pertanyaan':'Tambah pertanyaan',[
     ['name','Pertanyaan','text',q.name],
-    ['choices','?Pilihan dipisah koma. Kosongkan untuk jawaban bebas.','text',q.choices??'Ya, Tidak']
    ],v=>save('jurnalItem',q.id||'jurnal-'+id(),{...v,created:q.created??Date.now()}))
   }
   const panel=add(root,'details','','hbox')
