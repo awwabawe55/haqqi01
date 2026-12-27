@@ -102,6 +102,9 @@ pages.splice(9,0,'target')
 icons.splice(9,0,'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M18 12a6 6 0 1 1-12 0 6 6 0 1 1 12 0 M14 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0')
 names[3]='Keuangan'
 for(const list of [names,icons,pages])list.splice(4,1)
+pages.splice(-1,0,'jurnal','agenda','kalender')
+names.splice(-1,0,'Jurnal','Agenda','Kalender')
+icons.splice(-1,0,'M6 3h14v18H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2M8 3v18M11 8h6m-6 4h4','M6 3h12M6 21h12M8 3v4l4 5-4 5v4M16 3v4l-4 5 4 5v4','M3 5h18v16H3zM3 10h18M8 3v4m8-4v4M7 14h1m3 0h1m3 0h1M7 17h1m3 0h1')
 const layout=document.createElement('style')
 layout.textContent='#grid{grid-template-columns:repeat(4,minmax(0,1fr))}#grid button:last-child{display:grid;grid-column:auto;justify-content:normal}#grid button{overflow-wrap:anywhere;min-width:0}@media(max-width:840px){#grid{grid-template-columns:repeat(2,minmax(0,1fr))}}'
 document.head.append(layout)
