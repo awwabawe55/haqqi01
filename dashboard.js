@@ -1,3 +1,5 @@
+import {bindMenus} from './menu.js'
+let stopMenus
 import {nasihat} from './nasihat.js'
 let offAdvice
 import {navigasi} from './navigasi.js'
@@ -108,6 +110,12 @@ const paintBar=navigasi(names,icons,navigate,()=>{
  if(history.state?.hqPrev)history.back()
  else if(mode>=0)navigate(-1)
 })
+const menus=bindMenus(pages,names,[el('grid'),document.querySelector('#hqMenus div')],()=>{
+ if(mode>=0){
+  el('title').textContent=names[mode]
+  document.title=names[mode]+' · HAQQI'
+ }
+})
 const homeTitle=document.title
 function route(){
  const key=location.hash.slice(1).toLowerCase()
@@ -147,7 +155,7 @@ const key=pages[i]
 msg('Memuat '+names[i]+'…')
 import('./'+key+'.js?v=4').then(m=>{
  if(token!==version)return
- const ctx={openDebt:location.hash.toLowerCase()==="#hutang",el,msg,day,user,db,F,date,now,active:()=>token===version}
+ const ctx={menuDefaults:menus.defaults,openDebt:location.hash.toLowerCase()==="#hutang",el,msg,day,user,db,F,date,now,active:()=>token===version}
  msg('')
  m.setup?.(ctx)
  stop=m.render(ctx)
@@ -156,7 +164,7 @@ import('./'+key+'.js?v=4').then(m=>{
 el('back').onclick=()=>navigate(-1)
 show(route())
 login.onclick=()=>msg('Firebase sedang dimuat. Coba lagi sebentar.')
-import('./firebase.js?v=4.4').then(m=>m.connect({el,msg,login,ready:(u,fire,store)=>{offAdvice?.();live?.clear();live=session(fire);user=u;el('accountLabel').textContent=u?'Masuk sebagai '+(u.email||u.displayName||'pengguna'):'';F=live.api;db=store;offAdvice=nasihat(el,u,F,db);show(route());if(u)warm()}})).catch(()=>msg('Periksa file firebase.js.'))
+import('./firebase.js?v=4.4').then(m=>m.connect({el,msg,login,ready:(u,fire,store)=>{stopMenus?.();offAdvice?.();live?.clear();live=session(fire);user=u;el('accountLabel').textContent=u?'Masuk sebagai '+(u.email||u.displayName||'pengguna'):'';F=live.api;db=store;stopMenus=menus.listen(u,F,db);offAdvice=nasihat(el,u,F,db);show(route());if(u)warm()}})).catch(()=>msg('Periksa file firebase.js.'))
 
 let started=false
 function warm(){
