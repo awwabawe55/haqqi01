@@ -14,16 +14,20 @@ export function render(ctx){const back=ctx.el('back')
  const stop=mount(ctx,['ngaji','preferensi'],({root,data,state,redraw,save,del})=>{
  const base=data.ngaji.find(x=>x.id==='awal'),all=calculate(data.ngaji)
  const d=state.date,cur=all.find(x=>x.id===d),prev=all.filter(x=>x.id<d).at(-1)||base
- const target=data.preferensi[0]?.target||20
+ const target=data.preferensi.find(x=>x.id==='utama')?.target||20
+ const editTarget=()=>form('Atur target ngaji',[
+  ['target','Target halaman per hari','number',target,1,604]
+ ],v=>save('preferensi','utama',v,true))
  const editBase=()=>form('Posisi awal',[
  ['date','Tanggal mulai','date',base?.date||d,null,all[0]?.id||ctx.date()],
  ['juz','Juz awal','number',base?.juz||1,1,30],['hal','Halaman terakhir · 0 jika belum mulai','number',base?.hal??0,0,604]
  ],v=>save('ngaji','awal',v))
- if(!base){add(root,'p','Isi posisi terakhir sebelum pencatatan pertama. Patokan ini cukup diisi sekali.');btn(root,'Atur posisi awal',editBase,'primary');return}
+ if(!base){add(root,'p','Isi posisi terakhir sebelum pencatatan pertama. Patokan ini cukup diisi sekali.');const actions=row(root);btn(actions,'Atur posisi awal',editBase,'primary');btn(actions,'Atur target ngaji',editTarget);return}
  const top=row(root)
  pick(top,'date',d,v=>{state.date=v;state.recap=null;redraw()},ctx.date()).min=base.date
  btn(top,'Hari ini',()=>{state.date=ctx.date();state.recap=null;redraw()})
  btn(top,'Posisi awal',editBase)
+ btn(top,'Atur target ngaji',editTarget)
  if(d<base.date){add(root,'p','Pencatatan dimulai '+fmt(base.date));return}
  metrics(root,[['Jumlah halaman',cur?.pages||0],['Selisih juz',cur?.juzDiff||0],['Target '+target+' halaman',Math.round((cur?.pages||0)*100/target)+'%']])
  const b=box(root,'Posisi bacaan')

@@ -1,6 +1,6 @@
 import {arrange} from './menu.js'
 import {updatePanel} from './pembaruan.js'
-import {mount,add,btn,box,form} from './inti.js'
+import {mount,add,btn,box} from './inti.js'
 
 export function render(ctx){return mount(ctx,['preferensi'],({root,data,save})=>{
  const p=data.preferensi.find(x=>x.id==='utama')||{}
@@ -8,12 +8,6 @@ export function render(ctx){return mount(ctx,['preferensi'],({root,data,save})=>
  add(b,'p',ctx.user.email);add(b,'small','Waktu Indonesia Barat · Hari berganti pukul 00.00 WIB')
  const menu=box(root,'Menu utama')
  btn(menu,'Atur judul & urutan',()=>editor(ctx.menuDefaults,p.menuUtama,items=>save('preferensi','utama',{menuUtama:items},true)),'primary')
- const pref=box(root,'Preferensi akun')
- add(pref,'p','Target ngaji harian · '+(p.target||20)+' halaman')
- btn(pref,'Atur target ngaji',()=>form('Preferensi akun',[
-  ['target','Target halaman per hari','number',p.target||20,1,604]
- ],v=>save('preferensi','utama',v,true)),'primary')
- add(pref,'p','Atur saldo awal di Keuangan → pilih buku → Dompet → Saldo awal.')
  const screen=box(root,'Tampilan perangkat')
  const local=btn(screen,'',()=>{
   const theme=document.documentElement.dataset.theme==='gelap'?'terang':'gelap'
