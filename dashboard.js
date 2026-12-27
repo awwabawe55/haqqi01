@@ -15,7 +15,7 @@ day.value=day.max=now
 const calendar=el('today').closest('section')
 calendar.className='hqWeek'
 calendar.setAttribute('aria-label','Kalender mingguan')
-calendar.innerHTML=`<div class="wkHead"><b aria-live="polite"></b><span class="wkClock"><span id="wkTime"></span> WIB</span><div>
+calendar.innerHTML=`<div class="wkHead"><b aria-live="polite"></b><span class="wkClock"><span id="wkTime"></span></span><div>
 <button type="button" aria-label="Pekan sebelumnya">‹</button>
 <button type="button">Hari ini</button>
 <button type="button" aria-label="Pekan berikutnya">›</button>
