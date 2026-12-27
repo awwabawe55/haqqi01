@@ -98,12 +98,22 @@ export function view({root,state,redraw,ws,all,items,amounts,edit,del,start,go,f
   s.setAttribute('aria-label',title)
   add(s,'option',title).value=''
   options.forEach(x=>add(s,'option',x.name).value=x.key)
+  if(key==='c'){
+   const sort=new Intl.Collator('id',{sensitivity:'base',numeric:true})
+   for(const kind of groups){
+    const list=active.filter(x=>x.kind===kind).sort((a,b)=>sort.compare(a.name,b.name))
+    if(!list.length)continue
+    const group=add(s,'optgroup')
+    group.label=kind
+    for(const x of list)add(group,'option',x.name).value=x.key
+   }
+  }
   s.value=state[key]||''
   s.onchange=()=>{state[key]=s.value;state.filters=true;redraw()}
  }
  select('flow','Semua jenis',[...groups,'Transfer','Hutang','Piutang','Cicilan Hutang','Cicilan Piutang'].map(key=>({name:key,key})))
  select('w','Semua dompet',ws)
- if(!state.flow||groups.includes(state.flow))select('c','Semua kategori',[{key:'none',name:'Tanpa kategori'},...active.map(x=>({...x,name:x.kind+' · '+x.name}))])
+ if(!state.flow||groups.includes(state.flow))select('c','Semua kategori',[{key:'none',name:'Tanpa kategori'}])
  btn(inputs,'Reset',()=>{state.q=state.c=state.w=state.flow='';redraw()})
  const body=add(root,'div','','finBody')
  q.oninput=()=>{state.q=q.value;state.filters=true;draw()}
