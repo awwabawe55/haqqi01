@@ -72,6 +72,9 @@ export function report(rows){
  return out
 }
 export function view({root,state,redraw,ws,all,items,amounts,edit,del,start,go,financeRows,debtTotals}){
+ const active=items.filter(x=>!x.hidden&&(!state.flow||x.kind===state.flow))
+ if(state.c&&state.c!=='none'&&!active.some(x=>x.key===state.c))state.c=''
+ if(state.c==='none'&&state.flow&&!groups.includes(state.flow))state.c=''
  const r=row(root)
  r.classList.add('periods')
  ;['Harian','Mingguan','Bulanan','Tahunan'].forEach((t,i)=>btn(r,t,()=>{state.unit=i;redraw()},i===state.unit?'primary':''))
@@ -100,13 +103,13 @@ export function view({root,state,redraw,ws,all,items,amounts,edit,del,start,go,f
  }
  select('flow','Semua jenis',[...groups,'Transfer','Hutang','Piutang','Cicilan Hutang','Cicilan Piutang'].map(key=>({name:key,key})))
  select('w','Semua dompet',ws)
- select('c','Semua kategori',[{key:'none',name:'Tanpa kategori'},...items.map(x=>({...x,name:x.kind+' · '+x.name}))])
+ if(!state.flow||groups.includes(state.flow))select('c','Semua kategori',[{key:'none',name:'Tanpa kategori'},...active.map(x=>({...x,name:x.kind+' · '+x.name}))])
  btn(inputs,'Reset',()=>{state.q=state.c=state.w=state.flow='';redraw()})
  const body=add(root,'div','','finBody')
  q.oninput=()=>{state.q=q.value;state.filters=true;draw()}
  function draw(){
   body.replaceChildren()
-  const rows=all.filter(x=>(!state.flow||x.kind===state.flow)&&x.date>=from&&x.date<=to&&(!state.w||x.wallet===state.w||x.to===state.w)&&(!state.c||x.cat===state.c||(state.c==='none'&&!x.cat&&groups.includes(x.kind)))&&[x.title,x.category,x.note,x.source,x.destination,x.amount].join(' ').toLowerCase().includes((state.q||'').toLowerCase().trim()))
+  const rows=all.filter(x=>(!state.flow||x.kind===state.flow)&&x.date>=from&&x.date<=to&&(!state.w||x.wallet===state.w||x.to===state.w)&&(!state.c||x.cat===state.c||(state.c==='none'&&!x.cat&&groups.includes(x.kind)))&&[x.title,x.category,x.note,x.memo,x.source,x.destination,x.amount].join(' ').toLowerCase().includes((state.q||'').toLowerCase().trim()))
   const totals=groups.map(g=>sum(rows.filter(x=>x.kind===g),x=>x.amount))
   const b=box(body)
   add(b,'small',from===to?fmt(from):fmt(from)+' – '+fmt(to))
@@ -150,6 +153,7 @@ export function view({root,state,redraw,ws,all,items,amounts,edit,del,start,go,f
    if(x.note)add(left,'small',x.note)
    const sign=x.kind==='Transfer'?0:x.sign??(x.kind==='Pemasukan'?1:-1)
    add(line,'b',(sign>0?'+':sign<0?'−':'')+rp(x.amount),sign>0?'plus':sign<0?'minusMoney':'')
+   if(x.memo)add(detail,'p',x.memo).style.whiteSpace='pre-wrap'
    const a=row(detail)
    if(x.linked)btn(a,'Lihat pinjaman',()=>{state.kind=x.loan.kind;state.done=Object.values(x.loan.pays||{}).reduce((n,v)=>n+v.amount,0)>=x.loan.amount;go(2)})
    else{btn(a,'Edit',()=>edit(x));del(a,'keuangan',x.id)}

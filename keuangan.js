@@ -34,7 +34,7 @@ export function balance(data,through,entries=ledger(data)){
  }
  return [...values.values()]
 }
-export const financeRows=entries=>[['Tanggal','Jenis','Sifat','Dompet','Tujuan','Nominal','Kategori','Catatan','Jam WIB'],...entries.map(x=>[x.date,x.title,x.kind,x.source,x.destination,x.amount,x.category||'',x.note||'',x.time||''])]
+export const financeRows=entries=>[['Tanggal','Jenis','Sifat','Dompet','Tujuan','Nominal','Kategori','Keterangan','Catatan','Jam WIB'],...entries.map(x=>[x.date,x.title,x.kind,x.source,x.destination,x.amount,x.category||'',x.note||'',x.memo||'',x.time||''])]
 export function render(ctx){return mount(ctx,['keuangan','hutang','preferensi'],({root,data,state,redraw,save,del,ref,safe})=>{
  const {key:book}=bookPicker(ctx,root,data,state,redraw,ref)
  data=scope(data,book)
@@ -126,24 +126,50 @@ export function render(ctx){return mount(ctx,['keuangan','hutang','preferensi'],
    ['type','Jenis',types,x.type||(types.find(k=>k.flow==='Pengeluaran')||types[0]).key],
    ['wallet','Dompet asal',sources,source],
    ['to','?Dompet tujuan',targets,x.to||targets.find(w=>w.key!==source)?.key||''],
-   ['amount','Nominal rupiah','number',x.amount||'',1],['cat','?Kategori',[],''],['note','?Keterangan','text',x.note||'']
+   ['amount','Nominal rupiah','number',x.amount||'',1],['cat','?Kategori','text',''],
+   ['note','?Keterangan','text',x.note||''],['memo','?Catatan','textarea',x.memo||'']
   ],v=>{
    v.kind=types.find(k=>k.key===v.type).flow
    if(v.kind!=='Transfer')delete v.to
    else if(!v.to||v.wallet===v.to)throw Error('Pilih dua dompet berbeda. Tambah dompet bila perlu.')
+   let fresh
    if(v.kind==='Transfer'){delete v.cat;v.category=x.kind==='Transfer'?x.category||'':''}
-   else v.category=items.find(c=>c.key===v.cat)?.name||''
-   state.anchor=v.date;state.flow=state.c=state.q=state.w='';state.tab=1;state.month=v.date.slice(0,7);return save('keuangan',x.id||id(),v)
-  },({type,wallet,to,cat})=>{
+   else{
+    const name=v.cat.trim()
+    const match=items.find(c=>c.kind===v.kind&&code(c.kind,c.name)===code(v.kind,name))
+    if(match?.hidden&&match.key!==x.cat)throw Error('Kategori ini diarsipkan. Pulihkan di Kategori atau gunakan nama lain.')
+    if(name&&!match){
+     if(name.length>40)throw Error('Nama kategori maksimal 40 karakter.')
+     const key=id()
+     fresh={name,key,slot:key,kind:v.kind,hidden:false}
+    }
+    v.cat=match?.key||fresh?.key||''
+    v.category=match?.name||name
+   }
+   state.anchor=v.date;state.flow=state.c=state.q=state.w='';state.tab=1;state.month=v.date.slice(0,7)
+   const key=x.id||id()
+   if(!fresh)return save('keuangan',key,v)
+   const batch=ctx.F.writeBatch(ctx.db)
+   batch.set(ref('preferensi','utama'),wrap(book,{kategori:{[fresh.slot]:fresh}}),{merge:true})
+   batch.set(ref('keuangan',key),{...v,book})
+   return batch.commit()
+  },({type,wallet,to,cat,memo})=>{
+   const options=add(cat.parentElement,'datalist')
+   options.id='kategori-'+id()
+   cat.setAttribute('list',options.id)
+   cat.placeholder='Pilih atau ketik kategori baru'
+   cat.autocomplete='off'
+   memo.placeholder='Catatan tambahan (opsional)'
    let previous
+   const drafts=new Map()
    function sync(){
     const kind=types.find(k=>k.key===type.value)?.flow,transfer=kind==='Transfer'
     if(kind!==previous){
      cat.parentElement.hidden=transfer
-     cat.replaceChildren()
-     add(cat,'option','Tanpa kategori').value=''
-     for(const c of items)if(c.kind===kind&&(!c.hidden||c.key===x.cat))add(cat,'option',c.name).value=c.key
-     cat.value=kind===x.kind?x.cat||'':''
+     if(previous)drafts.set(previous,cat.value)
+     options.replaceChildren()
+     for(const c of items)if(c.kind===kind&&!c.hidden)add(options,'option').value=c.name
+     cat.value=drafts.get(kind)??(kind===x.kind?x.category||'':'')
      previous=kind
     }
     wallet.parentElement.firstChild.textContent=transfer?'Dompet asal':'Dompet'
