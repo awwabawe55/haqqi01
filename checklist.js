@@ -15,19 +15,31 @@ export function sheet(all,marks,m){
  return [['Aktivitas','Kelompok',...ds,'Selesai','Belum'],...matrix(all,marks,m).map(r=>[r.x.name,r.x.group,...r.cells.map(v=>v??''),r.done,r.left])]
 }
 export const render=ctx=>renderList(ctx,'checklist',[])
-export function renderList(ctx,k,defaults){return mount(ctx,[k,k+'Item'],({root,data,state,redraw,save,safe})=>{
+export function renderList(ctx,k,defaults){return mount(ctx,[k,k+'Item',...(k==='ibadah'?['preferensi']:[])],({root,data,state,redraw,save,safe})=>{
  const d=state.date,m=d.slice(0,7),y=m.slice(0,4),today=ctx.date()
  const top=calendar(root,state,ctx,redraw,true)
  const worship=k==='ibadah',noun=worship?'Ibadah':'Kegiatan'
  const all=items(data,k,defaults),marks=new Map(data[k].map(x=>[x.id,x]))
+ if(worship&&all.length){
+  const ids=data.preferensi.find(p=>p.id==='utama')?.urutanIbadah
+  const rank=new Map((Array.isArray(ids)?ids:[]).map((id,i)=>[id,i]))
+  const groups=new Map()
+  for(const x of all){
+   if(!groups.has(x.group))groups.set(x.group,[])
+   groups.get(x.group).push(x)
+  }
+  for(const list of groups.values())list.sort((a,b)=>(rank.get(a.id)??rank.size)-(rank.get(b.id)??rank.size))
+  all.splice(0,all.length,...Array.from(groups.values()).flat())
+  btn(top,'Atur urutan',()=>arrange(groups,save))
+ }
  const ds=dates(m),rows=matrix(all,marks,m)
  function edit(x={}){
   form((x.id?'Edit ':'Tambah ')+noun.toLowerCase(),[
    ['name',noun,'text',x.name||''],['group','Kelompok','text',x.group||(worship?'Amalan lain':'Pribadi')],
    ['repeat','Jadwal',['Harian','Sekali','Senin dan Kamis',...days],x.repeat||'Harian'],
    ['start','Tanggal mulai','date',x.start||(state.monthly?ds[0]:d)],
-   ['order','Urutan','number',x.order??all.length+1,0]
-  ],v=>save(k+'Item',x.id||id(),{...v,end:x.end||''}))
+   ...(worship?[]:[['order','Urutan','number',x.order??all.length+1,0]])
+  ],v=>save(k+'Item',x.id||id(),{order:x.order??Math.max(0,...all.map(a=>a.order||0))+1,...v,end:x.end||''}))
  }
  btn(top,'＋ '+noun,()=>edit(),'primary')
  const active=state.monthly?rows:rows.filter(r=>r.cells[+d.slice(-2)-1]!==null)
@@ -88,14 +100,7 @@ export function renderList(ctx,k,defaults){return mount(ctx,[k,k+'Item'],({root,
    for(const {x,cells,done,left} of entries){
    const tr=add(t,'tr')
    const cell=add(tr,'td')
-   if(worship){
-    const line=add(cell,'div')
-    line.style.cssText='display:flex;align-items:center'
-    btn(line,x.name,()=>edit(x)).style.cssText='flex:1;min-width:0;color:#164d40'
-    const minus=btn(line,'−',()=>drop(x))
-    minus.style.cssText='min-width:32px;text-align:center;color:#a43730;font-size:19px'
-    minus.setAttribute('aria-label','Hapus '+x.name+' '+group)
-   }else btn(cell,x.name,()=>edit(x))
+   btn(cell,x.name,()=>edit(x))
    cells.forEach((v,i)=>{
     const td=add(tr,'td','',ds[i]===today?'now':'')
     if(v===null)td.textContent='–'
@@ -115,7 +120,7 @@ export function renderList(ctx,k,defaults){return mount(ctx,[k,k+'Item'],({root,
     const r=row(b),l=add(r,'label')
     mark(l,x,d,!!marks.get(d)?.[x.id]);add(l,'span',x.name)
     btn(r,'Edit',()=>edit(x))
-    if(worship)btn(r,'Hapus',()=>drop(x),'danger')
+
    }
   }
  }
@@ -155,3 +160,55 @@ export function renderList(ctx,k,defaults){return mount(ctx,[k,k+'Item'],({root,
  btn(out,'Excel '+m,()=>download({Ceklist:sheet(all,marks,m)},'Ceklist-'+noun+'-'+m))
  btn(out,'Excel '+y,()=>download(Object.fromEntries(months.map((name,i)=>[name,sheet(all,marks,y+'-'+String(i+1).padStart(2,'0'))])),'Ceklist-'+noun+'-'+y))
 })}
+
+function arrange(groups,save){
+ const draft=new Map([...groups].map(([g,list])=>[g,list.slice()]))
+ const dlg=add(document.body,'dialog','','hdialog')
+ dlg.onclose=()=>dlg.remove()
+ add(dlg,'h2','Atur urutan ibadah')
+ const picker=add(dlg,'select')
+ picker.setAttribute('aria-label','Kelompok waktu')
+ picker.style.width='100%'
+ for(const group of draft.keys())add(picker,'option',group).value=group
+ picker.value=draft.keys().next().value
+ const list=add(dlg,'div')
+ list.style.cssText='max-height:48dvh;overflow:auto;margin:10px 0'
+ function paint(){
+  list.replaceChildren()
+  const items=draft.get(picker.value)
+  items.forEach((x,i)=>{
+   const line=add(list,'div')
+   line.style.cssText='display:grid;grid-template-columns:1fr 42px 42px;gap:5px;align-items:center;padding:3px 0'
+   add(line,'span',x.name+(x.end?' · Nonaktif':'')).style.overflowWrap='anywhere'
+   for(const step of [-1,1]){
+    const j=i+step
+    const b=btn(line,step<0?'↑':'↓',()=>{
+     if(!items[j])return
+     items[i]=items[j];items[j]=x
+     paint()
+     const moved=list.children[j]
+     moved.scrollIntoView({block:'nearest'})
+     const buttons=moved.querySelectorAll('button')
+     const next=buttons[step<0?0:1]
+     ;(next.disabled?buttons[step<0?1:0]:next).focus({preventScroll:true})
+    })
+    b.disabled=!items[j]
+    b.setAttribute('aria-label',(step<0?'Naikkan ':'Turunkan ')+x.name)
+    b.style.cssText='padding:0;font-size:19px;min-height:40px;opacity:'+(b.disabled?'.25':'1')
+   }
+  })
+ }
+ picker.onchange=()=>{paint();list.scrollTop=0}
+ paint()
+ const error=add(dlg,'small','','danger'),actions=row(dlg)
+ btn(actions,'Batal',()=>dlg.close())
+ const submit=btn(actions,'Simpan',async()=>{
+  submit.disabled=true
+  try{
+   const urutanIbadah=Array.from(draft.values()).flat().map(x=>x.id)
+   await save('preferensi','utama',{urutanIbadah},true)
+   dlg.close()
+  }catch(e){error.textContent=e.message;submit.disabled=false}
+ },'primary')
+ dlg.showModal()
+}
