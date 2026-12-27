@@ -34,10 +34,10 @@ section.hqWeek{display:block;color:#103f34;background:linear-gradient(110deg,#f1
 .hqWeek time{font-size:17px;font-weight:650;line-height:1.2;color:#103f34;font-variant-numeric:tabular-nums}
 .hqWeek li[aria-current]{background:#08654c;color:white;box-shadow:0 3px 7px #00543820}
 .hqWeek li[aria-current] time{color:white}
-.wkClock{display:flex;align-items:center;gap:5px;margin-right:auto;margin-left:7px;border-left:1px solid #b2d6c9;padding-left:12px;font:600 10px system-ui;color:#426b60;white-space:nowrap}
+.wkClock{white-space:nowrap;display:flex;align-items:center;gap:5px;margin-right:auto;margin-left:7px;border-left:1px solid #b2d6c9;padding-left:12px;font:600 10px system-ui;color:#426b60;white-space:nowrap}
 #wkTime{font:700 16px system-ui;font-variant-numeric:tabular-nums;color:#076149}
 @media(max-width:540px){.wkHead b{font-size:14px}.wkClock{margin-left:0;padding-left:6px;gap:3px}#wkTime{font-size:14px}.wkHead button{min-width:30px;height:32px}}
-@media(max-width:405px){.wkHead{display:grid;grid-template-columns:1fr auto;gap:0}.wkHead div{grid-column:2;grid-row:1/3}.wkClock{border:0;padding:0}#wkTime{font-size:13px}}
+@media(max-width:460px){.wkHead{display:grid;grid-template-columns:1fr auto;gap:0}.wkHead div{grid-column:2;grid-row:1/3}.wkClock{border:0;padding:0}#wkTime{font-size:13px}}
 @media(max-width:520px){section.hqWeek{padding:7px 6px;border-radius:16px}.wkHead{padding-left:4px}.wkHead div{gap:3px}.wkHead button{min-width:32px;padding:0 5px}.hqWeek li{font-size:12px;border-radius:12px;padding:4px 0}.hqWeek time{font-size:16px}}
 `
 document.head.append(skin)
@@ -74,12 +74,12 @@ calendar.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{
  offset=i===1?0:offset+i-1
  drawWeek()
 })
-const wib=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit',hourCycle:'h23'})
+const wib=new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit',hourCycle:'h12'})
 function clock(){
  clearTimeout(timer)
  const current=date()
  if(current!==now){now=day.max=day.value=current;offset=0;drawWeek();window.dispatchEvent(new Event("haqqiday"))}
- el('wkTime').textContent=wib.format(new Date())
+ el('wkTime').textContent=wib.format(new Date()).replace(/\s+/g,' ')
  if(!document.hidden)timer=setTimeout(clock,60000-Date.now()%60000+30)
 }
 drawWeek();clock()
