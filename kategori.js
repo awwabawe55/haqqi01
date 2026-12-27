@@ -87,7 +87,7 @@ export function view({root,state,redraw,ws,all,items,amounts,edit,del,start,go,f
  const f=add(root,'details','','hbox')
  f.open=!!state.filters
  f.ontoggle=()=>{state.filters=f.open}
- add(f,'summary',state.q||state.w||state.c?'Filter aktif · Ubah pencarian':'Cari & filter')
+ add(f,'summary',state.q||state.w||state.c||state.flow?'Filter aktif · Ubah pencarian':'Cari & filter')
  const inputs=row(f)
  const q=add(inputs,'input');q.type='search';q.placeholder='Cari transaksi';q.value=state.q||''
  function select(key,title,options){
@@ -98,14 +98,15 @@ export function view({root,state,redraw,ws,all,items,amounts,edit,del,start,go,f
   s.value=state[key]||''
   s.onchange=()=>{state[key]=s.value;state.filters=true;redraw()}
  }
+ select('flow','Semua jenis',[...groups,'Transfer','Hutang','Piutang','Cicilan Hutang','Cicilan Piutang'].map(key=>({name:key,key})))
  select('w','Semua dompet',ws)
- select('c','Semua kategori',items.map(x=>({...x,name:x.kind+' · '+x.name})))
- btn(inputs,'Reset',()=>{state.q=state.c=state.w='';redraw()})
+ select('c','Semua kategori',[{key:'none',name:'Tanpa kategori'},...items.map(x=>({...x,name:x.kind+' · '+x.name}))])
+ btn(inputs,'Reset',()=>{state.q=state.c=state.w=state.flow='';redraw()})
  const body=add(root,'div','','finBody')
  q.oninput=()=>{state.q=q.value;state.filters=true;draw()}
  function draw(){
   body.replaceChildren()
-  const rows=all.filter(x=>x.date>=from&&x.date<=to&&(!state.w||x.wallet===state.w||x.to===state.w)&&(!state.c||x.cat===state.c)&&[x.title,x.category,x.note,x.source,x.destination,x.amount].join(' ').toLowerCase().includes((state.q||'').toLowerCase().trim()))
+  const rows=all.filter(x=>(!state.flow||x.kind===state.flow)&&x.date>=from&&x.date<=to&&(!state.w||x.wallet===state.w||x.to===state.w)&&(!state.c||x.cat===state.c||(state.c==='none'&&!x.cat&&groups.includes(x.kind)))&&[x.title,x.category,x.note,x.source,x.destination,x.amount].join(' ').toLowerCase().includes((state.q||'').toLowerCase().trim()))
   const totals=groups.map(g=>sum(rows.filter(x=>x.kind===g),x=>x.amount))
   const b=box(body)
   add(b,'small',from===to?fmt(from):fmt(from)+' – '+fmt(to))
@@ -123,7 +124,7 @@ export function view({root,state,redraw,ws,all,items,amounts,edit,del,start,go,f
   btn(row(b),'Unduh Excel',async()=>{
    try{
     const {download}=await import('./ekspor.js?v=4')
-    download({Transaksi:financeRows(rows),Kategori:summary},'Keuangan-'+from+'_'+to)
+    download({Buku:[['Buku','Mulai','Sampai'],[state.bookName,from,to]],Transaksi:financeRows(rows),Kategori:summary},'Keuangan-'+state.bookName.replace(/[^a-zA-Z0-9 -]/g,'_')+'-'+from+'_'+to)
    }catch(e){alert('Unduhan gagal. '+e.message)}
   })
   if(!rows.length)add(body,'p','Tidak ada transaksi yang cocok.')

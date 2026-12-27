@@ -1,3 +1,4 @@
+import {scope,bookPicker,settings,wrap} from './buku.js'
 import {categories,code,manager,period,view} from './kategori.js'
 import {debts,remaining} from './hutang.js'
 import {mount,add,btn,box,row,metrics,pick,form,csv,id,rp,sum} from './inti.js'
@@ -35,6 +36,10 @@ export function balance(data,through,entries=ledger(data)){
 }
 export const financeRows=entries=>[['Tanggal','Jenis','Sifat','Dompet','Tujuan','Nominal','Kategori','Catatan','Jam WIB'],...entries.map(x=>[x.date,x.title,x.kind,x.source,x.destination,x.amount,x.category||'',x.note||'',x.time||''])]
 export function render(ctx){return mount(ctx,['keuangan','hutang','preferensi'],({root,data,state,redraw,save,del,ref,safe})=>{
+ const {key:book}=bookPicker(ctx,root,data,state,redraw,ref)
+ data=scope(data,book)
+ const write=save
+ save=(k,key,v,merge)=>write(k,key,k==='preferensi'?wrap(book,v):{...v,book},merge)
  state.tab??=ctx.openDebt?2:1
  state.unit??=2;state.anchor??=state.date
  const ws=wallets(data),ks=choices(pref(data),'jenis'),items=categories(data)
@@ -49,7 +54,7 @@ export function render(ctx){return mount(ctx,['keuangan','hutang','preferensi'],
  })
  function start(){
   const dlg=add(document.body,'dialog','','hdialog')
-  add(dlg,'h2','Tambah transaksi')
+  add(dlg,'h2','Tambah transaksi · '+state.bookName)
   const actions=add(dlg,'div','','finActions')
   function action(title,fn){btn(actions,title,()=>{dlg.remove();fn()})}
   for(const flow of flows){
@@ -77,7 +82,7 @@ export function render(ctx){return mount(ctx,['keuangan','hutang','preferensi'],
   function change(item,v){
    const key=item?.key||id(),doc=ref('preferensi','utama')
    return ctx.F.runTransaction(ctx.db,async tx=>{
-    const p=(await tx.get(doc)).data()||{},list=choices(p,type),old=list.find(x=>x.key===key)
+    const p=settings((await tx.get(doc)).data()||{},book),list=choices(p,type),old=list.find(x=>x.key===key)
     if(item&&(!old||old.name!==item.name||!!old.hidden!==!!item.hidden))throw Error('Pilihan berubah. Buka ulang formulir.')
     const name=v.name??old.name
     if(name.length>40||name.toLowerCase()==='sudah tercatat')throw Error('Gunakan nama lain, maksimal 40 karakter.')
@@ -85,7 +90,7 @@ export function render(ctx){return mount(ctx,['keuangan','hutang','preferensi'],
     if(v.hidden&&list.filter(x=>!x.hidden).length===1)throw Error('Sisakan satu pilihan aktif.')
     const patch={[type]:{[key]:{name,hidden:v.hidden??false,...(wallet?{}:{flow:v.flow||old.flow})}}}
     if(wallet&&!item)patch['saldo_'+key]=v.initial
-    tx.set(doc,patch,{merge:true})
+    tx.set(doc,wrap(book,patch),{merge:true})
    })
   }
   function editor(x){
@@ -115,7 +120,7 @@ export function render(ctx){return mount(ctx,['keuangan','hutang','preferensi'],
  function edit(x={},flow){
   const types=available(ks,x.type).filter(k=>!flow||k.flow===flow),sources=available(ws,x.wallet),targets=available(ws,x.to)
   const source=x.wallet||sources[0].key
-  form(flow||'Edit transaksi',[
+  form((flow||'Edit transaksi')+' · '+state.bookName,[
    ['date','Tanggal','date',x.date||ctx.date(),null,ctx.date()],
    ['time','?Jam WIB','time',x.time||(x.id?'':new Date().toLocaleTimeString('en-GB',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit'}))],
    ['type','Jenis',types,x.type||(types.find(k=>k.flow==='Pengeluaran')||types[0]).key],
@@ -128,7 +133,7 @@ export function render(ctx){return mount(ctx,['keuangan','hutang','preferensi'],
    else if(!v.to||v.wallet===v.to)throw Error('Pilih dua dompet berbeda. Tambah dompet bila perlu.')
    if(v.kind==='Transfer'){delete v.cat;v.category=x.kind==='Transfer'?x.category||'':''}
    else v.category=items.find(c=>c.key===v.cat)?.name||''
-   state.anchor=v.date;state.c=state.q=state.w='';state.tab=1;state.month=v.date.slice(0,7);return save('keuangan',x.id||id(),v)
+   state.anchor=v.date;state.flow=state.c=state.q=state.w='';state.tab=1;state.month=v.date.slice(0,7);return save('keuangan',x.id||id(),v)
   },({type,wallet,to,cat})=>{
    let previous
    function sync(){

@@ -1,3 +1,4 @@
+import {bookPicker,scope} from './buku.js'
 import {mount,add,btn,box,row,metrics,table,sum,rp,pick} from './inti.js'
 import {calculate} from './ngaji.js'
 import {balance,ledger, wallets,financeRows} from './keuangan.js'
@@ -38,11 +39,13 @@ export function summarize(data,year,today){
  return {headers,monthly,totals,sheets}
 }
 export function render(ctx){return mount(ctx,keys,({root,data,state,redraw})=>{
+ const book=bookPicker(ctx,root,data,state,redraw)
+ data=scope(data,book.key)
  const year=state.year,top=row(root)
  const input=pick(top,'number',year,y=>{state.year=y;redraw()},ctx.date().slice(0,4));input.min=2000
  const {headers,monthly,totals,sheets}=summarize(data,year,ctx.date())
  btn(top,'Unduh Excel '+year,async()=>{
-  try{const {download}=await import('./ekspor.js?v=4');download(sheets(),year)}catch(e){alert('Ekspor gagal. '+e.message)}
+  try{const {download}=await import('./ekspor.js?v=4');download({...sheets(),Buku:[['Buku keuangan'],[book.name]]},year+'-'+book.name.replace(/[^a-zA-Z0-9 -]/g,'_'))}catch(e){alert('Ekspor gagal. '+e.message)}
  },'primary')
  metrics(root,[['Dzikir',totals[1]],['Halaman',totals[2]],['Khatam',totals[3]],['Menit kegiatan',totals[6]]])
  const b=box(root,'Rekap bulanan')

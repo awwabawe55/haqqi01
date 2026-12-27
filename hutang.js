@@ -3,6 +3,7 @@ import {add,btn,box,row,metrics,form,csv,id,rp,sum} from './inti.js'
 export const paid=x=>sum(Object.values(x.pays||{}),p=>p.amount)
 export const remaining=x=>x.amount-paid(x)
 export function debts(ctx,{root,data,state,redraw,ref,ws,available,label}){
+ const book=state.book,bookName=state.bookName
  const {db,F,date}=ctx,first=available(ws)[0].key
  state.kind??='Hutang'
  const rows=data.hutang.filter(x=>x.kind===state.kind).sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999'))
@@ -27,7 +28,7 @@ export function debts(ctx,{root,data,state,redraw,ref,ws,available,label}){
    if(v.due&&v.due<v.date)throw Error('Periksa tanggal jatuh tempo.')
    if(opening)v.wallet='Sudah tercatat'
    if(!x.id){state.tab=2;state.kind=kind;state.done=false}
-   return x.id?update(x,old=>({...old,...v})):F.setDoc(ref('hutang',id()),{...v,kind,pays:{}})
+   return x.id?update(x,old=>({...old,...v})):F.setDoc(ref('hutang',id()),{...v,book,kind,pays:{}})
   })
  }
  function list(){
@@ -54,7 +55,7 @@ export function debts(ctx,{root,data,state,redraw,ref,ws,available,label}){
    btn(r,'Edit',()=>pay(x,key,p));btn(r,'Hapus',()=>erase(key))
   }
  }
- csv(root,state.kind,[['Nama','Tanggal','Jatuh tempo','Awal','Dibayar','Sisa'],...rows.map(x=>[x.name,x.date,x.due,x.amount,paid(x),remaining(x)])])
+ csv(root,state.kind+'-'+bookName.slice(0,18).replace(/[^a-zA-Z0-9 -]/g,'_'),[['Nama','Tanggal','Jatuh tempo','Awal','Dibayar','Sisa'],...rows.map(x=>[x.name,x.date,x.due,x.amount,paid(x),remaining(x)])])
  }
  function pay(x,key,p={}){
   form((x.kind==='Hutang'?'Bayar hutang · ':'Terima piutang · ')+x.name,[

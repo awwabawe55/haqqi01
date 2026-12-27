@@ -1,7 +1,7 @@
 import {arrange} from './menu.js'
 import {updatePanel} from './pembaruan.js'
 import {mount,add,btn,box,form} from './inti.js'
-import {accountFields} from './keuangan.js'
+
 export function render(ctx){return mount(ctx,['preferensi'],({root,data,save})=>{
  const p=data.preferensi.find(x=>x.id==='utama')||{}
  const b=box(root,'Akun Google')
@@ -10,9 +10,10 @@ export function render(ctx){return mount(ctx,['preferensi'],({root,data,save})=>
  btn(menu,'Atur judul & urutan',()=>editor(ctx.menuDefaults,p.menuUtama,items=>save('preferensi','utama',{menuUtama:items},true)),'primary')
  const pref=box(root,'Preferensi akun')
  add(pref,'p','Target ngaji harian · '+(p.target||20)+' halaman')
- btn(pref,'Atur target dan saldo awal',()=>form('Preferensi akun',[
-  ['target','Target halaman per hari','number',p.target||20,1,604],...accountFields(data).map(a=>[...a.slice(0,3),p[a[0]]||0,0])
+ btn(pref,'Atur target ngaji',()=>form('Preferensi akun',[
+  ['target','Target halaman per hari','number',p.target||20,1,604]
  ],v=>save('preferensi','utama',v,true)),'primary')
+ add(pref,'p','Atur saldo awal di Keuangan → pilih buku → Dompet → Saldo awal.')
  const screen=box(root,'Tampilan perangkat')
  const local=btn(screen,'',()=>{
   const theme=document.documentElement.dataset.theme==='gelap'?'terang':'gelap'
