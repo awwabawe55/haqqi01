@@ -90,11 +90,15 @@ export function renderList(ctx,k,defaults){return mount(ctx,[k,k+'Item',...(k===
   }
   for(const [group,entries] of sets){
    if(worship){
-    const section=add(t,'tr'),first=add(section,'td',group)
-    first.style.cssText='vertical-align:middle;background:#08634f;color:white;font-weight:700;padding:7px'
-    const plus=btn(first,'＋',()=>edit({group}))
-    plus.style.cssText='float:right;color:white;font-size:19px;min-width:32px;text-align:center'
-    plus.setAttribute('aria-label','Tambah ibadah '+group)
+    const section=add(t,'tr'),first=add(section,'td')
+    first.style.cssText='vertical-align:middle;background:#08634f;color:white;padding:0'
+    const plus=btn(first,'',()=>edit({group}))
+    plus.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:4px;width:100%;box-sizing:border-box;min-height:32px;padding:0 7px;margin:0;color:white;font-weight:700;border-radius:0'
+    const title=add(plus,'span',group)
+    title.style.cssText='min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px'
+    add(plus,'span','+').style.cssText='flex:none;font:18px/1 sans-serif'
+    plus.title='Tambah ibadah · '+group
+    plus.setAttribute('aria-label',plus.title)
     const filler=add(section,'td');filler.colSpan=ds.length+2;filler.style.background='#dff1e8'
    }
    for(const {x,cells,done,left} of entries){
