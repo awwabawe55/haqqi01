@@ -1,3 +1,4 @@
+import {taskHeaders,taskRow} from './planner.js'
 import {bookPicker,scope} from './buku.js'
 import {mount,add,btn,box,row,metrics,table,sum,rp,pick} from './inti.js'
 import {calculate} from './ngaji.js'
@@ -32,7 +33,7 @@ export function summarize(data,year,today){
   'Keuangan':financeRows(tx),
   'Saldo':[['Periode',...wallets(data).map(w=>w.name)],['Sebelum Januari',...balance(data,year+'-00',journal)],...monthKeys.map(m=>[m,...balance(data,m+'-31',journal)])],
   'Pinjaman':[['Tanggal','Jenis','Nama','Nominal','Jatuh tempo','Sisa akhir periode','Keterangan'],...data.hutang.filter(x=>x.date.slice(0,4)<=year).map(x=>[x.date,x.kind,x.name,x.amount,x.due,x.amount-sum(Object.values(x.pays).filter(p=>p.date.slice(0,4)<=year),p=>p.amount),x.note])],
-  'Kegiatan':[['Tanggal','Kegiatan','Kategori','Mulai','Selesai','Menit','Catatan'],...events.map(x=>[x.date,x.name,x.category,x.start,x.end,x.minutes,x.note])]}
+  'Kegiatan':[taskHeaders,...events.map(taskRow)]}
   for(const k of ['ibadah','checklist'])out[k]=[['Tanggal',...tasks[k].map(x=>x.group+' · '+x.name)],...dates.map(d=>[d,...tasks[k].map(x=>marks[k].get(d)?.[x.id]?1:d<=today&&due(x,d)?0:'')])]
   return out
  }
