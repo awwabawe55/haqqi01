@@ -8,7 +8,14 @@ export const settings=(p,key)=>key==='pribadi'?p:(p.setelanBuku?.[key]||{})
 export const wrap=(key,v)=>key==='pribadi'?v:{setelanBuku:{[key]:v}}
 export function scope(data,key){
  const match=x=>(x.book||'pribadi')===key
- return {...data,keuangan:data.keuangan.filter(match),hutang:data.hutang.filter(match),
+ const keuangan=[]
+ for(const x of data.keuangan){
+  if(x.kind!=='Transfer antar buku'){if(match(x))keuangan.push(x);continue}
+  if(x.book!==key&&x.toBook!==key)continue
+  const incoming=x.toBook===key
+  keuangan.push({...x,original:x,sign:incoming?1:-1,wallet:incoming?x.toWallet:x.wallet})
+ }
+ return {...data,bookPrefs:mainPref(data),keuangan,hutang:data.hutang.filter(match),
   preferensi:[{...settings(mainPref(data),key),id:'utama'}]}
 }
 export function bookPicker(ctx,root,data,state,redraw,ref){

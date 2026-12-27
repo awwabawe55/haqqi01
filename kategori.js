@@ -111,7 +111,7 @@ export function view({root,state,redraw,ws,all,items,amounts,edit,del,start,go,f
   s.value=state[key]||''
   s.onchange=()=>{state[key]=s.value;state.filters=true;redraw()}
  }
- select('flow','Semua jenis',[...groups,'Transfer','Hutang','Piutang','Cicilan Hutang','Cicilan Piutang'].map(key=>({name:key,key})))
+ select('flow','Semua jenis',[...groups,'Transfer','Transfer antar buku','Hutang','Piutang','Cicilan Hutang','Cicilan Piutang'].map(key=>({name:key,key})))
  select('w','Semua dompet',ws)
  if(!state.flow||groups.includes(state.flow))select('c','Semua kategori',[{key:'none',name:'Tanpa kategori'}])
  btn(inputs,'Reset',()=>{state.q=state.c=state.w=state.flow='';redraw()})
@@ -133,6 +133,8 @@ export function view({root,state,redraw,ws,all,items,amounts,edit,del,start,go,f
   add(extra,'summary','Saldo dompet, hutang & piutang')
   ws.forEach((w,i)=>{if(!w.hidden||amounts[i])add(extra,'p',w.name+' · '+rp(amounts[i]))})
   add(extra,'p','Sisa hutang saat ini '+rp(debtTotals[0])+' · Piutang '+rp(debtTotals[1]))
+  const between=rows.filter(x=>x.original)
+  if(between.length)add(b,'p','Transfer antar buku · Masuk '+rp(sum(between.filter(x=>x.sign===1),x=>x.amount))+' · Keluar '+rp(sum(between.filter(x=>x.sign===-1),x=>x.amount)))
   const summary=report(rows)
   btn(row(b),'Unduh Excel',async()=>{
    try{
@@ -166,7 +168,7 @@ export function view({root,state,redraw,ws,all,items,amounts,edit,del,start,go,f
    if(x.memo)add(detail,'p',x.memo).style.whiteSpace='pre-wrap'
    const a=row(detail)
    if(x.linked)btn(a,'Lihat pinjaman',()=>{state.kind=x.loan.kind;state.done=Object.values(x.loan.pays||{}).reduce((n,v)=>n+v.amount,0)>=x.loan.amount;go(2)})
-   else{btn(a,'Edit',()=>edit(x));del(a,'keuangan',x.id)}
+   else{btn(a,'Edit',()=>edit(x));del(a,'keuangan',x.id,x.original?'Hapus transfer dari kedua buku dan hitung ulang saldo?':undefined)}
   }
  }
  draw()

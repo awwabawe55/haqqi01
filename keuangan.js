@@ -1,3 +1,4 @@
+import {transfers,endpoints,cross} from './aturan.js'
 import {scope,bookPicker,settings,wrap} from './buku.js'
 import {categories,code,manager,period,view} from './kategori.js'
 import {debts,remaining} from './hutang.js'
@@ -24,7 +25,10 @@ export function ledger(data){
   if(x.wallet!=='Sudah tercatat')entries.push({...x,category:x.name,sign:direction,loan:x,linked:true})
   for(const p of Object.values(x.pays||{}))entries.push({...p,kind:'Cicilan '+x.kind,category:x.name,sign:-direction,loan:x,linked:true})
  }
- return entries.map(x=>({...x,title:x.linked?x.kind:label(ks,x.type),source:label(ws,x.wallet),destination:label(ws,x.to)||''})).sort((a,b)=>b.date.localeCompare(a.date)||(b.time||'').localeCompare(a.time||''))
+ const points=data.bookPrefs?endpoints(data.bookPrefs,wallets):[]
+ const point=(book,wallet)=>points.find(p=>p.book===book&&p.wallet===wallet)?.name||wallet
+ return entries.map(x=>x.original?{...x,title:x.sign>0?'Transfer masuk':'Transfer keluar',category:x.name,
+  source:point(x.book,x.original.wallet),destination:point(x.toBook,x.toWallet)}:({...x,title:x.linked?x.kind:label(ks,x.type),source:label(ws,x.wallet),destination:label(ws,x.to)||''})).sort((a,b)=>b.date.localeCompare(a.date)||(b.time||'').localeCompare(a.time||''))
 }
 export function balance(data,through,entries=ledger(data)){
  const ws=wallets(data),p=pref(data),values=new Map(ws.map(w=>[w.key,p[w.field]||0]))
@@ -37,6 +41,7 @@ export function balance(data,through,entries=ledger(data)){
 export const financeRows=entries=>[['Tanggal','Jenis','Sifat','Dompet','Tujuan','Nominal','Kategori','Keterangan','Catatan','Jam WIB'],...entries.map(x=>[x.date,x.title,x.kind,x.source,x.destination,x.amount,x.category||'',x.note||'',x.memo||'',x.time||''])]
 export function render(ctx){return mount(ctx,['keuangan','hutang','preferensi'],({root,data,state,redraw,save,del,ref,safe})=>{
  const {key:book}=bookPicker(ctx,root,data,state,redraw,ref)
+ const raw=data
  data=scope(data,book)
  const write=save
  save=(k,key,v,merge)=>write(k,key,k==='preferensi'?wrap(book,v):{...v,book},merge)
@@ -45,6 +50,7 @@ export function render(ctx){return mount(ctx,['keuangan','hutang','preferensi'],
  const ws=wallets(data),ks=choices(pref(data),'jenis'),items=categories(data)
  const all=ledger(data),amounts=balance(data,period(state.anchor,state.unit)[1],all)
  const loans=debts(ctx,{root,data,state,redraw,ref,ws,available,label})
+ const transfer=transfers({ctx,raw,book,state,wallets,write,safe,go})
  const tabs=add(root,'div','','finTabs')
  function go(i){state.tab=i;redraw()}
  ;[1,3,2,0].forEach(i=>{
@@ -59,8 +65,9 @@ export function render(ctx){return mount(ctx,['keuangan','hutang','preferensi'],
   function action(title,fn){btn(actions,title,()=>{dlg.remove();fn()})}
   for(const flow of flows){
    const type=available(ks).find(k=>k.flow===flow)
-   if(type)action(flow,()=>edit({type:type.key},flow))
+   if(type)action(flow==='Transfer'?'Transfer antar dompet':flow,()=>edit({type:type.key},flow))
   }
+  action(cross,()=>transfer.edit())
   action('Menerima hutang',()=>loans.edit({},'Hutang'))
   action('Memberikan pinjaman',()=>loans.edit({},'Piutang'))
   action('Membayar hutang',()=>loans.choose('Hutang'))
@@ -70,6 +77,8 @@ export function render(ctx){return mount(ctx,['keuangan','hutang','preferensi'],
  }
  const top=row(root)
  if(state.tab!==2)btn(top,'Kategori',()=>go(4),state.tab===4?'primary':'')
+ if(state.tab!==2)btn(top,'Aturan transfer',()=>go(5),state.tab===5?'primary':'')
+ if(state.tab===5){transfer.manage(root);return}
  if(state.tab===4){manager(root,items,state,redraw,save,safe);return}
  if(state.tab!==3)btn(top,'＋ Tambah transaksi',start,'primary')
  if(state.tab===2){
@@ -118,6 +127,7 @@ export function render(ctx){return mount(ctx,['keuangan','hutang','preferensi'],
   return
  }
  function edit(x={},flow){
+  if(x.original)return transfer.edit(x.original)
   const types=available(ks,x.type).filter(k=>!flow||k.flow===flow),sources=available(ws,x.wallet),targets=available(ws,x.to)
   const source=x.wallet||sources[0].key
   form((flow||'Edit transaksi')+' · '+state.bookName,[
