@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#064c3b">
 <title>HAQQI · Personal Life Management</title>
-<meta name="haqqi-version" content="5.2.0">
+<meta name="haqqi-version" content="5.3.0">
 <script>
 const release=document.querySelector('meta[name="haqqi-version"]').content
 const url=new URL(location.href)
@@ -13,7 +13,7 @@ const refreshKey=url.searchParams.get('fresh')
 const suffix='?v='+release+(/^\d{13}$/.test(refreshKey)?'&fresh='+refreshKey:'')
 if(refreshKey){url.searchParams.delete('fresh');history.replaceState(null,'',url)}
 const imports={}
-for(const name of 'dashboard menu nasihat navigasi cepat firebase inti pembaruan tasbih ngaji ibadah keuangan hutang kegiatan checklist note motor target statistik pengaturan daftar ekspor'.split(' ')){
+for(const name of 'dashboard kategori menu nasihat navigasi cepat firebase inti pembaruan tasbih ngaji ibadah keuangan hutang kegiatan checklist note motor target statistik pengaturan daftar ekspor'.split(' ')){
  const path='./'+name+'.js'
  for(const old of ['','?v=4','?v=4.4'])imports[path+old]=path+suffix
 }
@@ -65,6 +65,19 @@ main>header{flex-wrap:wrap}
 .finActions{grid-template-columns:repeat(2,minmax(0,1fr))}
 .finActions button{text-align:left;padding:12px}
 @media(max-width:580px){#list .finTabs{grid-template-columns:1fr 1fr}#list .finTabs button{min-height:39px;font-size:13px}}
+</style><style>
+#list .periods{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+#list .periods button{padding:9px 1px;font-size:clamp(11px,3vw,14px)}
+#list .hrow select{border:1px solid #dbe6de;border-radius:10px;background:white;color:inherit;font:inherit;padding:9px;max-width:100%}
+.finBody{padding-bottom:64px}
+.finBody .plus{color:#087453}.finBody .minusMoney{color:#b53535}
+.finBody progress{width:100%;accent-color:#087453}
+.finBody .finItem{border-left:2px solid #cce7db;padding-left:13px;position:relative;margin-left:4px}
+.finBody .finItem:before{content:'';position:absolute;left:-5px;top:18px;width:8px;height:8px;border-radius:50%;background:#087453}
+#list .finItem summary{display:flex;align-items:baseline;justify-content:space-between;gap:6px;padding:10px 0;font-size:14px}
+.finItem summary span{min-width:0}.finItem summary small{display:block;font-weight:400;margin-top:3px}
+.finItem summary>b{max-width:48%;text-align:right}
+#list .finPlus{position:fixed;z-index:40;bottom:calc(var(--navH,44px) + 12px);right:max(16px,50vw - 530px);width:50px;height:50px;border-radius:17px;font-size:30px;padding:0}
 </style></head>
 <body>
 <main>

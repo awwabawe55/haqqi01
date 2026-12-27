@@ -1,3 +1,4 @@
+import {categories,code,manager,period,view} from './kategori.js'
 import {debts,remaining} from './hutang.js'
 import {mount,add,btn,box,row,metrics,pick,form,csv,id,rp,sum} from './inti.js'
 const base=['Tunai','Non Tunai'],flows=['Pemasukan','Pengeluaran','Transfer']
@@ -15,13 +16,14 @@ export const label=(items,key)=>items.find(x=>x.key===key)?.name||key
 export const accountFields=data=>wallets(data).filter(x=>!x.hidden||pref(data)[x.field]).map(x=>[x.field,'Saldo awal · '+x.name,'number',pref(data)[x.field]||0,0])
 export function ledger(data){
  const ws=wallets(data),ks=choices(pref(data),'jenis')
- const entries=data.keuangan.map(x=>({...x,type:x.type||x.kind,to:x.kind==='Transfer'?(x.to||(x.wallet===base[0]?base[1]:base[0])):''}))
+ const labels=new Map(categories(data).map(c=>[c.key,c.name]))
+ const entries=data.keuangan.map(x=>({...x,cat:x.cat||(x.category?code(x.kind,x.category):''),category:labels.get(x.cat||code(x.kind,x.category||''))||x.category,type:x.type||x.kind,to:x.kind==='Transfer'?(x.to||(x.wallet===base[0]?base[1]:base[0])):''}))
  for(const x of data.hutang){
   const direction=x.kind==='Hutang'?1:-1
   if(x.wallet!=='Sudah tercatat')entries.push({...x,category:x.name,sign:direction,loan:x,linked:true})
   for(const p of Object.values(x.pays||{}))entries.push({...p,kind:'Cicilan '+x.kind,category:x.name,sign:-direction,loan:x,linked:true})
  }
- return entries.map(x=>({...x,title:x.linked?x.kind:label(ks,x.type),source:label(ws,x.wallet),destination:label(ws,x.to)||''})).sort((a,b)=>b.date.localeCompare(a.date))
+ return entries.map(x=>({...x,title:x.linked?x.kind:label(ks,x.type),source:label(ws,x.wallet),destination:label(ws,x.to)||''})).sort((a,b)=>b.date.localeCompare(a.date)||(b.time||'').localeCompare(a.time||''))
 }
 export function balance(data,through,entries=ledger(data)){
  const ws=wallets(data),p=pref(data),values=new Map(ws.map(w=>[w.key,p[w.field]||0]))
@@ -31,15 +33,17 @@ export function balance(data,through,entries=ledger(data)){
  }
  return [...values.values()]
 }
-export const financeRows=entries=>[['Tanggal','Jenis','Sifat','Dompet','Tujuan','Nominal','Kategori','Catatan'],...entries.map(x=>[x.date,x.title,x.kind,x.source,x.destination,x.amount,x.category||'',x.note||''])]
+export const financeRows=entries=>[['Tanggal','Jenis','Sifat','Dompet','Tujuan','Nominal','Kategori','Catatan','Jam WIB'],...entries.map(x=>[x.date,x.title,x.kind,x.source,x.destination,x.amount,x.category||'',x.note||'',x.time||''])]
 export function render(ctx){return mount(ctx,['keuangan','hutang','preferensi'],({root,data,state,redraw,save,del,ref,safe})=>{
- const m=state.month,all=ledger(data),entries=all.filter(x=>x.date.startsWith(m))
- const ws=wallets(data),ks=choices(pref(data),'jenis'),amounts=balance(data,m+'-31',all)
- state.tab??=ctx.openDebt?2:0
+ state.tab??=ctx.openDebt?2:1
+ state.unit??=2;state.anchor??=state.date
+ const ws=wallets(data),ks=choices(pref(data),'jenis'),items=categories(data)
+ const all=ledger(data),amounts=balance(data,period(state.anchor,state.unit)[1],all)
  const loans=debts(ctx,{root,data,state,redraw,ref,ws,available,label})
  const tabs=add(root,'div','','finTabs')
  function go(i){state.tab=i;redraw()}
- ;['Ringkasan','Transaksi','Hutang & Piutang','Dompet'].forEach((title,i)=>{
+ ;[1,3,2,0].forEach(i=>{
+  const title=['Laporan','Transaksi','Hutang','Dompet'][i]
   const b=btn(tabs,title,()=>go(i),state.tab===i?'primary':'')
   b.setAttribute('aria-pressed',String(state.tab===i))
  })
@@ -60,9 +64,13 @@ export function render(ctx){return mount(ctx,['keuangan','hutang','preferensi'],
   dlg.onclose=()=>dlg.remove();dlg.showModal()
  }
  const top=row(root)
- if(state.tab<2)pick(top,'month',m,v=>{state.month=v;redraw()})
+ if(state.tab!==2)btn(top,'Kategori',()=>go(4),state.tab===4?'primary':'')
+ if(state.tab===4){manager(root,items,state,redraw,save,safe);return}
  if(state.tab!==3)btn(top,'＋ Tambah transaksi',start,'primary')
- if(state.tab===2){loans.list();return}
+ if(state.tab===2){
+  add(root,'p','Sisa hutang '+rp(sum(data.hutang.filter(x=>x.kind==='Hutang'),remaining))+' · Piutang '+rp(sum(data.hutang.filter(x=>x.kind==='Piutang'),remaining)))
+  loans.list();return
+ }
  if(state.tab===3)btn(top,'Saldo awal',()=>form('Saldo sebelum transaksi pertama',accountFields(data),v=>save('preferensi','utama',v,true)))
  function manage(type,items){
   const wallet=type==='dompet',title=wallet?'Dompet':'Jenis transaksi',b=box(root,title)
@@ -96,6 +104,9 @@ export function render(ctx){return mount(ctx,['keuangan','hutang','preferensi'],
   }
  }
  if(state.tab===3){
+  const current=balance(data,ctx.date(),all)
+  metrics(root,ws.flatMap((w,i)=>w.hidden&&!current[i]?[]:[[w.name+(w.hidden?' (arsip)':''),rp(current[i])]]))
+
   btn(root,state.archive?'Sembunyikan arsip':'Lihat arsip',()=>{state.archive=!state.archive;redraw()})
   manage('dompet',ws);manage('jenis',ks)
   add(root,'p','Edit untuk mengganti nama. Untuk mengganti sifat, buat jenis baru agar perhitungan lama tetap sama.')
@@ -105,19 +116,31 @@ export function render(ctx){return mount(ctx,['keuangan','hutang','preferensi'],
   const types=available(ks,x.type).filter(k=>!flow||k.flow===flow),sources=available(ws,x.wallet),targets=available(ws,x.to)
   const source=x.wallet||sources[0].key
   form(flow||'Edit transaksi',[
-   ['date','Tanggal','date',x.date||(ctx.date().startsWith(m)?ctx.date():m+'-01'),null,ctx.date()],
+   ['date','Tanggal','date',x.date||ctx.date(),null,ctx.date()],
+   ['time','?Jam WIB','time',x.time||(x.id?'':new Date().toLocaleTimeString('en-GB',{timeZone:'Asia/Jakarta',hour:'2-digit',minute:'2-digit'}))],
    ['type','Jenis',types,x.type||(types.find(k=>k.flow==='Pengeluaran')||types[0]).key],
    ['wallet','Dompet asal',sources,source],
    ['to','?Dompet tujuan',targets,x.to||targets.find(w=>w.key!==source)?.key||''],
-   ['amount','Nominal rupiah','number',x.amount||'',1],['category','?Kategori','text',x.category||''],['note','?Keterangan','text',x.note||'']
+   ['amount','Nominal rupiah','number',x.amount||'',1],['cat','?Kategori',[],''],['note','?Keterangan','text',x.note||'']
   ],v=>{
    v.kind=types.find(k=>k.key===v.type).flow
    if(v.kind!=='Transfer')delete v.to
    else if(!v.to||v.wallet===v.to)throw Error('Pilih dua dompet berbeda. Tambah dompet bila perlu.')
-   state.tab=1;state.month=v.date.slice(0,7);return save('keuangan',x.id||id(),v)
-  },({type,wallet,to})=>{
+   if(v.kind==='Transfer'){delete v.cat;v.category=x.kind==='Transfer'?x.category||'':''}
+   else v.category=items.find(c=>c.key===v.cat)?.name||''
+   state.anchor=v.date;state.c=state.q=state.w='';state.tab=1;state.month=v.date.slice(0,7);return save('keuangan',x.id||id(),v)
+  },({type,wallet,to,cat})=>{
+   let previous
    function sync(){
-    const transfer=types.find(k=>k.key===type.value)?.flow==='Transfer'
+    const kind=types.find(k=>k.key===type.value)?.flow,transfer=kind==='Transfer'
+    if(kind!==previous){
+     cat.parentElement.hidden=transfer
+     cat.replaceChildren()
+     add(cat,'option','Tanpa kategori').value=''
+     for(const c of items)if(c.kind===kind&&(!c.hidden||c.key===x.cat))add(cat,'option',c.name).value=c.key
+     cat.value=kind===x.kind?x.cat||'':''
+     previous=kind
+    }
     wallet.parentElement.firstChild.textContent=transfer?'Dompet asal':'Dompet'
     to.parentElement.hidden=!transfer
     for(const option of to.options)option.disabled=option.value===wallet.value
@@ -126,24 +149,6 @@ export function render(ctx){return mount(ctx,['keuangan','hutang','preferensi'],
    type.onchange=wallet.onchange=sync;sync()
   })
  }
- if(state.tab===0){
-  const due=kind=>sum(data.hutang.filter(x=>x.kind===kind),remaining)
-  metrics(root,[['Saldo akhir bulan',rp(sum(amounts,n=>n))],['Sisa hutang saat ini',rp(due('Hutang'))],['Sisa piutang saat ini',rp(due('Piutang'))]])
-  add(root,'h3','Saldo dompet · '+m)
-  metrics(root,ws.flatMap((w,i)=>w.hidden&&!amounts[i]?[]:[[w.name+(w.hidden?' (arsip)':''),rp(amounts[i])]]))
- }
- const total=k=>sum(entries.filter(x=>x.kind===k),x=>x.amount)
- const b=box(root,'Arus rutin · '+m)
- add(b,'p','Masuk '+rp(total('Pemasukan'))+' · Keluar '+rp(total('Pengeluaran')))
- add(b,'small','Transfer antar-dompet tidak mengubah saldo total.')
- if(state.tab===0){btn(b,'Lihat transaksi',()=>go(1));return}
- if(!entries.length)add(root,'p','Belum ada transaksi bulan ini.')
- for(const x of entries){
-  const card=box(root,(x.category||x.title)+' · '+rp(x.amount))
-  add(card,'small',x.date+' · '+x.title+' · '+x.source+(x.destination?' → '+x.destination:''))
-  if(x.note)add(card,'p',x.note)
-  if(x.linked)btn(row(card),'Lihat pinjaman',()=>{state.kind=x.loan.kind;state.done=remaining(x.loan)===0;go(2)})
-  if(!x.linked){const a=row(card);btn(a,'Edit',()=>edit(x));del(a,'keuangan',x.id)}
- }
- csv(root,'Keuangan-'+m,financeRows(entries))
+ const debtTotals=['Hutang','Piutang'].map(k=>sum(data.hutang.filter(x=>x.kind===k),remaining))
+ view({root,state,redraw,ws,all,items,amounts,edit,del,start,go,financeRows,debtTotals})
 })}
