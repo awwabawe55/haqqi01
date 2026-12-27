@@ -20,9 +20,9 @@ export function renderList(ctx,k,defaults){return mount(ctx,[k,k+'Item'],({root,
  const worship=k==='ibadah',noun=worship?'Ibadah':'Kegiatan'
  const all=items(data,k,defaults),marks=new Map(data[k].map(x=>[x.id,x]))
  const ds=dates(m),rows=matrix(all,marks,m)
- function edit(x={},template=''){
+ function edit(x={}){
   form((x.id?'Edit ':'Tambah ')+noun.toLowerCase(),[
-   ['name',noun,'text',x.name||template],['group','Kelompok','text',x.group||(worship?'Amalan lain':template?'Konten':'Pribadi')],
+   ['name',noun,'text',x.name||''],['group','Kelompok','text',x.group||(worship?'Amalan lain':'Pribadi')],
    ['repeat','Jadwal',['Harian','Sekali','Senin dan Kamis',...days],x.repeat||'Harian'],
    ['start','Tanggal mulai','date',x.start||(state.monthly?ds[0]:d)],
    ['order','Urutan','number',x.order??all.length+1,0]
@@ -78,12 +78,23 @@ export function renderList(ctx,k,defaults){return mount(ctx,[k,k+'Item'],({root,
   for(const [group,entries] of sets){
    if(worship){
     const section=add(t,'tr'),first=add(section,'td',group)
-    first.style.cssText='background:#08634f;color:white;font-weight:700;padding:7px'
+    first.style.cssText='vertical-align:middle;background:#08634f;color:white;font-weight:700;padding:7px'
+    const plus=btn(first,'＋',()=>edit({group}))
+    plus.style.cssText='float:right;color:white;font-size:19px;min-width:32px;text-align:center'
+    plus.setAttribute('aria-label','Tambah ibadah '+group)
     const filler=add(section,'td');filler.colSpan=ds.length+2;filler.style.background='#dff1e8'
    }
    for(const {x,cells,done,left} of entries){
    const tr=add(t,'tr')
-   btn(add(tr,'td'),x.name,()=>edit(x))
+   const cell=add(tr,'td')
+   if(worship){
+    const line=add(cell,'div')
+    line.style.cssText='display:flex;align-items:center'
+    btn(line,x.name,()=>edit(x)).style.cssText='flex:1;min-width:0;color:#164d40'
+    const minus=btn(line,'−',()=>drop(x))
+    minus.style.cssText='min-width:32px;text-align:center;color:#a43730;font-size:19px'
+    minus.setAttribute('aria-label','Hapus '+x.name+' '+group)
+   }else btn(cell,x.name,()=>edit(x))
    cells.forEach((v,i)=>{
     const td=add(tr,'td','',ds[i]===today?'now':'')
     if(v===null)td.textContent='–'
@@ -98,37 +109,38 @@ export function renderList(ctx,k,defaults){return mount(ctx,[k,k+'Item'],({root,
  }else if(!state.monthly){
   for(const group of new Set(active.map(r=>r.x.group))){
    const b=box(root,group)
+   if(worship)btn(b,'＋ Ibadah',()=>edit({group}))
    for(const {x} of active.filter(r=>r.x.group===group)){
     const r=row(b),l=add(r,'label')
     mark(l,x,d,!!marks.get(d)?.[x.id]);add(l,'span',x.name)
     btn(r,'Edit',()=>edit(x))
+    if(worship)btn(r,'Hapus',()=>drop(x),'danger')
    }
   }
  }
- const templates=['Posting Sosmed','Desain Konten'].filter(name=>!all.some(x=>x.name.toLowerCase()===name.toLowerCase()))
- if(!worship&&templates.length){
-  const r=row(root);add(r,'small','Contoh')
-  for(const name of templates)btn(r,'＋ '+name,()=>edit({},name))
+ function drop(x){
+  if(confirm('Hapus “'+x.name+'” ('+x.group+') dari daftar dan rekap? Bisa dipulihkan di Kelola jadwal → Terhapus.')){
+   const {id:key,...fields}=x
+   safe(()=>save(k+'Item',key,{...fields,deleted:true},true))
+  }
  }
  const admin=add(root,'details','','hbox')
  add(admin,'summary','Kelola jadwal')
  for(const x of all){
-  const r=row(admin);add(r,'span',x.name+' · '+x.repeat+(x.end?' · Nonaktif':''))
+  const r=row(admin);add(r,'span',(worship?x.group+' · ':'')+x.name+' · '+x.repeat+(x.end?' · Nonaktif':''))
   btn(r,'Edit',()=>edit(x))
   const stop=state.monthly&&today.startsWith(m)?today:d
-  if(!worship)btn(r,'Hapus',()=>{
-   if(confirm('Hapus “'+x.name+'” dari daftar dan rekap? Centang lama bisa dipulihkan di Kelola jadwal.'))safe(()=>save(k+'Item',x.id,{deleted:true},true))
-  },'danger')
+  btn(r,'Hapus',()=>drop(x),'danger')
   btn(r,x.end?'Aktifkan':'Hentikan',()=>{if(confirm(x.end?'Aktifkan kembali jadwal ini?':'Hentikan mulai '+fmt(stop)+'? Centang lama tetap tersimpan.'))safe(()=>save(k+'Item',x.id,{...x,end:x.end?'':stop},true))})
  }
  admin.open=!!state.admin
  admin.ontoggle=()=>{if(admin.isConnected)state.admin=admin.open}
- if(!worship){
-  const removed=data.checklistItem.filter(x=>x.deleted)
+ {
+  const removed=data[k+'Item'].filter(x=>x.deleted)
   if(removed.length){
    const trash=add(admin,'details');add(trash,'summary','Terhapus · '+removed.length)
    for(const x of removed){
-    const r=row(trash);add(r,'span',x.name)
+    const r=row(trash);add(r,'span',(worship?x.group+' · ':'')+x.name)
     btn(r,'Pulihkan',()=>safe(()=>save(k+'Item',x.id,{deleted:false},true)))
    }
   }
