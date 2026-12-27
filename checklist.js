@@ -46,9 +46,10 @@ export function renderList(ctx,k,defaults){return mount(ctx,[k,k+'Item',...(k===
  const done=active.reduce((n,r)=>n+(state.monthly?r.done:r.cells[+d.slice(-2)-1]),0)
  const left=state.monthly?rows.reduce((n,r)=>n+r.left,0):active.length-done
  metrics(root,[['Selesai',done],['Belum',left],['Progres',done+left?Math.round(done*100/(done+left))+'%':'—']])
+ add(root,'style','#list label input.hqTick[type=checkbox]{box-sizing:border-box;width:14px!important;height:14px!important;min-width:14px!important;min-height:14px!important;padding:0;margin:0;flex:none;accent-color:#087353}#list label.hqDayTick{display:flex;align-items:center;gap:8px;min-height:36px;cursor:pointer}')
  const labels=new Map(ds.map(day=>[day,fmt(day)]))
  function mark(parent,x,date,checked){
-  const c=add(parent,'input')
+  const c=add(parent,'input','','hqTick')
   c.type='checkbox';c.checked=checked
   c.setAttribute('aria-label',x.name+' · '+labels.get(date))
   c.onchange=()=>{
@@ -71,7 +72,6 @@ export function renderList(ctx,k,defaults){return mount(ctx,[k,k+'Item',...(k===
   #list .checkMonth button{border:0;background:transparent;padding:4px;min-height:34px;font-size:13px;text-align:left;white-space:normal;overflow-wrap:anywhere}
   #list .checkMonth .now{background:#c9efdb}
   #list .checkMonth label{display:grid;place-items:center;min-height:36px;cursor:pointer}
-  #list .checkMonth input{width:19px;height:19px;accent-color:#087353}
   `)
   wrap=add(root,'div','','hscroll checkMonth')
   const t=add(wrap,'table'),head=add(t,'tr')
@@ -121,7 +121,7 @@ export function renderList(ctx,k,defaults){return mount(ctx,[k,k+'Item',...(k===
    const b=box(root,group)
    if(worship)btn(b,'＋ Ibadah',()=>edit({group}))
    for(const {x} of active.filter(r=>r.x.group===group)){
-    const r=row(b),l=add(r,'label')
+    const r=row(b),l=add(r,'label','','hqDayTick')
     mark(l,x,d,!!marks.get(d)?.[x.id]);add(l,'span',x.name)
     btn(r,'Edit',()=>edit(x))
 
