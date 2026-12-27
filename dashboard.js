@@ -91,9 +91,9 @@ function btn(parent,text,fn){let b=document.createElement('button');b.textConten
 names.push('Note')
 icons.push('M14 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-9 M10 14l1-4 8-8 3 3-8 8z M17 4l3 3 M7 17h9')
 names[5]='Catatan Kegiatan Harian'
-names.push('Statistik','Pengaturan')
-icons.push('M3 3v18h18M8 16v-5m5 5V5m5 11V8','M3 6h7m4 0h7M3 18h11m4 0h3M3 12h3m4 0h11M10 4h4v4h-4zM6 10h4v4H6zM14 16h4v4h-4z')
-const pages=['tasbih','ngaji','ibadah','keuangan','hutang','kegiatan','checklist','note','statistik','pengaturan']
+names.push('Pengaturan')
+icons.push('M3 6h7m4 0h7M3 18h11m4 0h3M3 12h3m4 0h11M10 4h4v4h-4zM6 10h4v4H6zM14 16h4v4h-4z')
+const pages=['tasbih','ngaji','ibadah','keuangan','hutang','kegiatan','checklist','note','pengaturan']
 names.splice(8,0,'Perawatan Motor')
 pages.splice(8,0,'motor')
 icons.splice(8,0,'M9 16a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0 M22 16a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0 M5.5 16 10 9h5l-4 7H5.5 M18.5 16 14 5h-3 M10 9H5')

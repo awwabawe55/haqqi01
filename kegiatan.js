@@ -1,3 +1,4 @@
+import {annual} from './rekap.js'
 import {mount,add,btn,box,row,metrics,fmt,form,id,sum} from './inti.js'
 import {calendar,months,download,taskHeaders,taskRow} from './planner.js'
 export function minutes(start,end){
@@ -84,6 +85,10 @@ export function render(ctx){return mount(ctx,['kegiatan'],({root,data,state,redr
   if(x.note)add(b,'p',x.note).style.whiteSpace='pre-wrap'
  }
  }
+ annual(root,state,y,'Kegiatan',['Tugas','Selesai','Belum tuntas','Menit'],prefix=>{
+  const selected=data.kegiatan.filter(x=>x.date.startsWith(prefix)),done=selected.filter(finished).length
+  return [selected.length,done,selected.length-done,sum(selected,x=>Number(x.minutes)||0)]
+ })
  const out=row(root)
  btn(out,'Excel '+m,()=>download({Aktivitas:[taskHeaders,...data.kegiatan.filter(x=>x.date.startsWith(m)).sort(order).map(taskRow)]},'Kegiatan-'+m))
  btn(out,'Excel '+y,()=>download(yearSheets(data.kegiatan,y),'Kegiatan-'+y))

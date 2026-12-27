@@ -1,3 +1,4 @@
+import {annual} from './rekap.js'
 import {mount,add,btn,box,row,metrics,form,id,fmt} from './inti.js'
 import {items,due,days} from './daftar.js'
 import {calendar,dates,months,download} from './planner.js'
@@ -145,6 +146,11 @@ export function renderList(ctx,k,defaults){return mount(ctx,[k,k+'Item'],({root,
    }
   }
  }
+ annual(root,state,y,worship?'Ibadah':'Checklist',['Jadwal','Selesai','Belum'],prefix=>{
+  const list=matrix(all,marks,prefix)
+  const done=list.reduce((n,x)=>n+x.done,0),left=list.reduce((n,x)=>n+x.left,0)
+  return [done+left,done,left]
+ })
  const out=row(root)
  btn(out,'Excel '+m,()=>download({Ceklist:sheet(all,marks,m)},'Ceklist-'+noun+'-'+m))
  btn(out,'Excel '+y,()=>download(Object.fromEntries(months.map((name,i)=>[name,sheet(all,marks,y+'-'+String(i+1).padStart(2,'0'))])),'Ceklist-'+noun+'-'+y))

@@ -1,3 +1,4 @@
+import {annual} from './rekap.js'
 import {mount,add,btn,box,row,metrics,pick,fmt,form,table,csv,sum} from './inti.js'
 export function calculate(rows){
  let last=rows.find(x=>x.id==='awal')
@@ -61,6 +62,10 @@ export function render(ctx){const back=ctx.el('back')
    values[i].forEach(value=>add(tr,'td',value))
   })
  }else add(summary,'p','Belum ada catatan bulan ini.')
+ annual(root,state,month.slice(0,4),'Ngaji',['Hari tercatat','Halaman','Khatam'],prefix=>{
+  const selected=all.filter(x=>x.id.startsWith(prefix))
+  return [selected.length,sum(selected,x=>x.pages),sum(selected,x=>x.khatam)]
+ })
  csv(summary,'Ngaji-'+month,[h,...values])
 })
  back.hidden=true

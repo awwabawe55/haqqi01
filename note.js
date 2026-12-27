@@ -101,7 +101,7 @@ export function render({el,msg,user,db,F}){
   const q=search.value.trim().toLowerCase()
   const matches=rows.filter(r=>(selected==='all'||(selected==='pinned'?r.pinned:r.folder===selected))&&(r.title+' '+r.body).toLowerCase().includes(q))
   grid.replaceChildren()
-  summary.textContent=loading?'Memuat…':!rows.length?'Belum ada catatan. Ketuk ＋ Catatan untuk mulai menulis.':!matches.length?'Catatan tidak ditemukan.':matches.length+' catatan'
+  summary.textContent=loading?'Memuat…':!rows.length?'Belum ada catatan. Ketuk ＋ Catatan untuk mulai menulis.':!matches.length?'Catatan tidak ditemukan.':matches.length+' catatan · '+matches.filter(x=>x.pinned).length+' disematkan'
   for(const r of matches){
    const card=make(grid,'article','','ntCard'+(r.pinned?' ntPinned':''))
    if(names.has(r.folder))make(card,'div',names.get(r.folder),'ntBadge')

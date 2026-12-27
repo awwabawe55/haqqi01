@@ -1,3 +1,4 @@
+import {annual} from './rekap.js'
 import {mount,add,btn,box,row,metrics,form,fmt,id} from './inti.js'
 const kinds=['Servis berkala','Oli mesin','Oli gardan']
 const reading='Kilometer saja'
@@ -94,6 +95,16 @@ export function render(ctx){
   reports.push([kind,last?.date,last?.km,s.used,last&&bike['km'+i]?last.km+bike['km'+i]:'',last&&bike['mo'+i]?plusMonths(last.date,bike['mo'+i]):'',s.label])
  })
  if(!logs.length)return
+ const years=[...new Set([today,...logs.map(x=>x.date)].map(x=>x.slice(0,4)))].sort().reverse()
+ if(!years.includes(state.motorYear))state.motorYear=years[0]
+ const line=row(root)
+ add(line,'span','Tahun perawatan')
+ const yr=add(line,'select')
+ yr.setAttribute('aria-label','Tahun perawatan')
+ for(const value of years)add(yr,'option',value).value=value
+ yr.value=state.motorYear
+ yr.onchange=()=>{state.motorYear=yr.value;state.yearOpen=true;redraw()}
+ annual(root,state,state.motorYear,'Motor',kinds,prefix=>kinds.map(kind=>logs.filter(x=>x.kind===kind&&x.date.startsWith(prefix)).length))
  const hist=box(root,'Riwayat · '+bike.name)
  const entries=logs.map((x,i)=>[x.date,x.kind,x.km,i?x.km-logs[i-1].km:'',x.note])
  btn(hist,'Unduh Excel (.xlsx)',async()=>{
