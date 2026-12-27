@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#064c3b">
 <title>HAQQI · Personal Life Management</title>
-<meta name="haqqi-version" content="5.4.0">
+<meta name="haqqi-version" content="5.4.1">
 <script>
 const release=document.querySelector('meta[name="haqqi-version"]').content
 const url=new URL(location.href)
@@ -78,6 +78,13 @@ main>header{flex-wrap:wrap}
 .finItem summary span{min-width:0}.finItem summary small{display:block;font-weight:400;margin-top:3px}
 .finItem summary>b{max-width:48%;text-align:right}
 #list .finPlus{position:fixed;z-index:40;bottom:calc(var(--navH,44px) + 12px);right:max(16px,50vw - 530px);width:50px;height:50px;border-radius:17px;font-size:30px;padding:0}
+</style><style>
+main:has(>#panel:not([hidden]))>section.hqWeek,
+main:has(>#panel:not([hidden]))>header .brand,
+main:has(>#panel:not([hidden]))>header:has(#accountLabel:not(:empty)){display:none}
+main:has(>#panel:not([hidden]))>#pesan{height:0;overflow:hidden;visibility:hidden;margin:0;padding-block:0}
+main:has(>#panel:not([hidden])) #title{margin:0 0 12px}
+main:has(>#panel:not([hidden])) #panel>.row:has(>button:not(:empty)){margin-bottom:10px}
 </style></head>
 <body>
 <main>
