@@ -13,10 +13,10 @@ export function render(ctx){
   const changes=data.jurnalItem.filter(x=>x.id.startsWith('refleksi-'))
   const questions=initial.map(x=>({...x,id:'refleksi-'+x.id})).filter(x=>!changes.some(y=>x.id===y.id)).concat(changes).filter(x=>!x.hidden).sort((a,b)=>a.created-b.created)
    add(root,'style',`
-    #list .jrPair{display:grid;grid-template-columns:minmax(0,1fr);gap:4px 9px;padding:10px 0;border-top:1px solid var(--navLine);font-size:14px;line-height:1.5;overflow-wrap:anywhere}
-    #list .jrLabel,.hdialog .jrLabel{display:inline-block;justify-self:start;align-self:flex-start;width:fit-content;max-width:100%;box-sizing:border-box;overflow-wrap:anywhere;font-weight:400;color:var(--navFg);background:rgba(46,165,108,.13);padding:3px 8px;border-radius:6px}
-    #list .jrText{white-space:pre-wrap;overflow-wrap:anywhere}
-    #list .jrNote{margin:4px 0 12px;padding:10px 12px;background:var(--navSoft);color:var(--navFg);border-radius:10px;font-size:14px;line-height:1.55}
+    #list .jrPair,#list .jrNote{display:grid;grid-template-columns:minmax(0,1fr);gap:3px;padding:10px 0;border-top:1px solid var(--navLine);overflow-wrap:anywhere}
+    #list .jrLabel,.hdialog .jrLabel{font:400 13px/1.45 system-ui;color:var(--navFg);background:transparent;padding:0}
+    #list .jrText{font-size:16px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+    #list .jrNote{margin-bottom:6px}
    `)
   const d=state.date,entry=data.jurnal.find(x=>x.id===d)
   const go=v=>{state.date=v;redraw()}
@@ -29,15 +29,15 @@ export function render(ctx){
    form('Jurnal · '+fmt(d),[...fields,['note','?Catatan pribadi (opsional)','textarea',entry?.note]],v=>{
     const answers=prompts.map(({name},i)=>({name,answer:v['q'+i]}))
     return save('jurnal',d,{answers,note:v.note})
-   },inputs=>prompts.forEach((_,i)=>{
-    const a=inputs['q'+i]
+   },inputs=>[...prompts,{name:'Catatan pribadi (opsional)'}].forEach((q,i)=>{
+    const a=i===prompts.length?inputs.note:inputs['q'+i]
     const label=a.parentElement
     const caption=document.createElement('span')
-    caption.textContent=prompts[i].name
+    caption.textContent=q.name
     caption.className='jrLabel'
     label.replaceChildren(caption,a)
     a.placeholder='Tulis di sini (opsional)'
-    a.style.cssText='min-height:44px;height:52px;resize:vertical'
+    a.style.cssText='font-size:16px;min-height:44px;resize:vertical;height:'+(a===inputs.note?'100px':'52px')
    }))
   },'primary')
   const b=box(root,fmt(d))
@@ -49,7 +49,7 @@ export function render(ctx){
     add(pair,'div',q.answer||'Belum diisi','jrText')
    })
    const note=add(b,'div','','jrNote')
-   add(note,'span','Catatan pribadi').style.fontWeight='400'
+   add(note,'span','Catatan pribadi','jrLabel')
    add(note,'div',entry.note||'Belum ada catatan.','jrText')
    del(b,'jurnal',d,'Hapus jurnal '+fmt(d)+'?')
   }
