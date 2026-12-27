@@ -17,6 +17,9 @@ export function render(ctx){return mount(ctx,['preferensi'],({root,data,save})=>
  function label(){local.textContent=document.documentElement.dataset.theme==='gelap'?'Gunakan tema terang':'Gunakan tema gelap'}
  label()
  updatePanel(box(root,'Pembaruan HAQQI'))
+ const memory=box(root,'Cache sementara')
+ add(memory,'p','HAQQI memakai memori tab ini untuk mempercepat perpindahan menu. Hapus hanya jika tampilan bermasalah. Data akan dimuat ulang dari Firebase.')
+ const clear=btn(memory,'Hapus cache',()=>clearSession(ctx,clear))
 })}
 
 function editor(defaults,saved,save){
@@ -80,4 +83,25 @@ function editor(defaults,saved,save){
  dlg.oncancel=e=>{if(busy)e.preventDefault()}
  dlg.onclose=()=>dlg.remove()
  paint();dlg.showModal()
+}
+
+export async function clearSession(ctx,button){
+ const blocked=()=>!ctx.active()||!navigator.onLine||document.querySelector('dialog[open]')||ctx.el('sync').textContent
+ if(blocked())return alert('Pastikan internet tersambung dan sinkronisasi selesai.')
+ if(!confirm('Hapus cache sementara di tab ini dan muat ulang HAQQI? Catatan di Firebase dan akun tetap tersimpan.'))return
+ let timer
+ button.disabled=true
+ button.textContent='Memeriksa sinkronisasi…'
+ try{
+  await Promise.race([ctx.F.waitForPendingWrites(ctx.db),new Promise((_,reject)=>{timer=setTimeout(reject,12000)})])
+  if(!ctx.active())return
+  if(blocked())throw Error()
+  location.reload()
+ }catch{
+  if(ctx.active())alert('Cache belum dihapus. Tunggu sinkronisasi dan coba lagi.')
+ }finally{
+  clearTimeout(timer)
+  button.disabled=false
+  button.textContent='Hapus cache'
+ }
 }

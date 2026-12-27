@@ -12,7 +12,7 @@ const order=(a,b)=>a.date.localeCompare(b.date)||(a.start||'99').localeCompare(b
 export function yearSheets(rows,year){
  return Object.fromEntries(months.map((name,i)=>[name,[taskHeaders,...rows.filter(x=>x.date.startsWith(year+'-'+String(i+1).padStart(2,'0'))).sort(order).map(taskRow)]]))
 }
-export function render(ctx){return mount(ctx,['kegiatan'],({root,data,state,redraw,save,del,safe})=>{
+export function render(ctx){return mount(ctx,['kegiatan'],({root,data,state,redraw,save,del,safe,yearData})=>{
  const d=state.date,m=d.slice(0,7),y=m.slice(0,4),today=ctx.date()
  const top=calendar(root,state,ctx,redraw)
  const rows=data.kegiatan.filter(x=>state.monthly?x.date.startsWith(m):x.date===d).sort(order)
@@ -28,7 +28,9 @@ export function render(ctx){return mount(ctx,['kegiatan'],({root,data,state,redr
    v.minutes=minutes(v.start,v.end)
    v.created=x.created||Date.now()
    state.date=v.date;state.filter='Semua';state.cat=''
-   return save('kegiatan',x.id||id(),v,true)
+   const write=save('kegiatan',x.id||id(),v,true)
+   if(!v.date.startsWith(m))redraw()
+   return write
   },({category})=>{
    const list=add(category.parentElement,'datalist');list.id='saranAktivitas'
    category.setAttribute('list',list.id)
@@ -91,5 +93,13 @@ export function render(ctx){return mount(ctx,['kegiatan'],({root,data,state,redr
  })
  const out=row(root)
  btn(out,'Excel '+m,()=>download({Aktivitas:[taskHeaders,...data.kegiatan.filter(x=>x.date.startsWith(m)).sort(order).map(taskRow)]},'Kegiatan-'+m))
- btn(out,'Excel '+y,()=>download(yearSheets(data.kegiatan,y),'Kegiatan-'+y))
+ const annualButton=btn(out,'Excel '+y,async()=>{
+  annualButton.disabled=true
+  try{
+   const full=await yearData('kegiatan',y)
+   if(!ctx.active())return
+   await download(yearSheets(full,y),'Kegiatan-'+y)
+  }catch(e){alert('Gagal memuat data tahunan. Periksa koneksi dan coba lagi.')}
+  finally{annualButton.disabled=false}
+ })
 })}

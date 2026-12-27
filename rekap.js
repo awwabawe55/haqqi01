@@ -16,6 +16,7 @@ export function annual(root,state,year,title,columns,read){
  }
  panel.ontoggle=()=>{
   if(panel.isConnected===false)return
+  if(state.onYear&&!!state.yearOpen!==panel.open){state.yearOpen=panel.open;state.onYear();return}
   state.yearOpen=panel.open
   if(panel.open)show()
  }

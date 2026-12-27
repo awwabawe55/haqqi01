@@ -15,7 +15,7 @@ export function sheet(all,marks,m){
  return [['Aktivitas','Kelompok',...ds,'Selesai','Belum'],...matrix(all,marks,m).map(r=>[r.x.name,r.x.group,...r.cells.map(v=>v??''),r.done,r.left])]
 }
 export const render=ctx=>renderList(ctx,'checklist',[])
-export function renderList(ctx,k,defaults){return mount(ctx,[k,k+'Item',...(k==='ibadah'?['preferensi']:[])],({root,data,state,redraw,save,safe})=>{
+export function renderList(ctx,k,defaults){return mount(ctx,[k,k+'Item',...(k==='ibadah'?['preferensi']:[])],({root,data,state,redraw,save,safe,yearData})=>{
  const d=state.date,m=d.slice(0,7),y=m.slice(0,4),today=ctx.date()
  const top=calendar(root,state,ctx,redraw,true)
  const worship=k==='ibadah',noun=worship?'Ibadah':'Kegiatan'
@@ -162,7 +162,16 @@ export function renderList(ctx,k,defaults){return mount(ctx,[k,k+'Item',...(k===
  })
  const out=row(root)
  btn(out,'Excel '+m,()=>download({Ceklist:sheet(all,marks,m)},'Ceklist-'+noun+'-'+m))
- btn(out,'Excel '+y,()=>download(Object.fromEntries(months.map((name,i)=>[name,sheet(all,marks,y+'-'+String(i+1).padStart(2,'0'))])),'Ceklist-'+noun+'-'+y))
+ const annualButton=btn(out,'Excel '+y,async()=>{
+  annualButton.disabled=true
+  try{
+   const full=await yearData(k,y)
+   if(!ctx.active())return
+   const yearMarks=new Map(full.map(x=>[x.id,x]))
+   await download(Object.fromEntries(months.map((name,i)=>[name,sheet(all,yearMarks,y+'-'+String(i+1).padStart(2,'0'))])),'Ceklist-'+noun+'-'+y)
+  }catch(e){alert('Gagal memuat data tahunan. Periksa koneksi dan coba lagi.')}
+  finally{annualButton.disabled=false}
+ })
 })}
 
 function arrange(groups,save){

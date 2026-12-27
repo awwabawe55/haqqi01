@@ -100,21 +100,62 @@ export function mount(ctx,keys,draw){
  const remove=(k,key)=>F.deleteDoc(ref(k,key))
  const safe=fn=>Promise.resolve().then(fn).catch(e=>alert('Gagal menyimpan. '+e.message))
  const del=(p,k,key,label='Hapus data ini?')=>btn(p,'Hapus',()=>{if(confirm(label))safe(()=>remove(k,key))},'danger')
- function redraw(){
-  if(!active()||keys.some(k=>!data[k]))return
-  root.replaceChildren()
-  draw({root,data,state,redraw,save,remove,del,safe,ref,ctx})
+ const subscriptions=new Map()
+ const monthly=['kegiatan','ibadah','checklist'].find(k=>keys.includes(k))
+ function range(k,prefix){
+  const field=k==='kegiatan'?'date':F.documentId()
+  return F.query(col(k),F.where(field,'>=',prefix+(prefix.length===4?'-01-01':'-01')),F.where(field,'<=',prefix+(prefix.length===4?'-12-31':'-'+new Date(Date.UTC(+prefix.slice(0,4),+prefix.slice(5),0)).getUTCDate())))
  }
- msg('Memuat data…')
- const stops=keys.map(k=>F.onSnapshot(col(k),s=>{
+ function period(k){
+  if(!F.query)return ''
+  if(k==='jurnal')return state.date.slice(0,4)
+  if(k!==monthly)return ''
+  return state.date.slice(0,state.yearOpen?4:7)
+ }
+ const unpack=s=>s.docs.map(d=>({...d.data(),id:d.id}))
+ async function yearData(k,y){
+  if(!F.query)return data[k]
+  const snap=await F.getDocsFromServer(range(k,y))
+  return unpack(snap)
+ }
+ function listen(k){
+  const prefix=period(k),old=subscriptions.get(k)
+  if(old?.prefix===prefix)return
+  old?.stop()
+  delete data[k]
+  const sub={prefix}
+  subscriptions.set(k,sub)
+  const query=prefix?range(k,prefix):col(k)
+  const callbacks=[s=>{
+   if(!active()||subscriptions.get(k)!==sub)return
+   data[k]=unpack(s)
+   if(keys.every(k=>data[k])&&!state.queued){
+    state.queued=true
+    queueMicrotask(()=>{state.queued=false;if(active())redraw()})
+   }
+  },e=>{
+   if(active()&&subscriptions.get(k)===sub){
+    msg('Gagal membaca '+k+' · '+e.message)
+    subscriptions.delete(k)
+    root.replaceChildren()
+    btn(root,'Coba lagi',redraw)
+   }
+  }]
+  if(prefix&&F.sharedRanges)callbacks.push(col(k).path+'@'+prefix)
+  sub.stop=F.onSnapshot(query,...callbacks)
+ }
+ function redraw(){
   if(!active())return
-  data[k]=s.docs.map(d=>({...d.data(),id:d.id}))
-  if(keys.every(k=>data[k])&&!state.queued){
-   state.queued=true
-   queueMicrotask(()=>{state.queued=false;if(active()){msg('');redraw()}})
-  }
- },e=>{if(active())msg('Gagal membaca '+k+' · '+e.message)}))
+  for(const k of keys)listen(k)
+  root.replaceChildren()
+  if(keys.some(k=>!data[k])){msg('Memuat data…');return}
+  msg('')
+  draw({root,data,state,redraw,save,remove,del,safe,ref,ctx,yearData})
+ }
+ if(monthly&&F.query)state.onYear=redraw
+ msg('Memuat data…')
+ keys.forEach(listen)
  const reset=()=>{state.date=date();state.month=state.date.slice(0,7);state.year=state.date.slice(0,4);redraw()}
  window.addEventListener('haqqiday',reset)
- return ()=>{stops.forEach(fn=>fn());window.removeEventListener('haqqiday',reset);document.querySelector('.hdialog')?.close()}
+ return ()=>{subscriptions.forEach(s=>s.stop());subscriptions.clear();window.removeEventListener('haqqiday',reset);document.querySelector('.hdialog')?.close()}
 }

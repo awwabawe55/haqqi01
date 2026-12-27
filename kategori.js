@@ -116,10 +116,12 @@ export function view({root,state,redraw,ws,all,items,amounts,edit,del,start,go,f
  if(!state.flow||groups.includes(state.flow))select('c','Semua kategori',[{key:'none',name:'Tanpa kategori'}])
  btn(inputs,'Reset',()=>{state.q=state.c=state.w=state.flow='';redraw()})
  const body=add(root,'div','','finBody')
+ const periodRows=all.filter(x=>x.date>=from&&x.date<=to)
  q.oninput=()=>{state.q=q.value;state.filters=true;draw()}
  function draw(){
   body.replaceChildren()
-  const rows=all.filter(x=>(!state.flow||x.kind===state.flow)&&x.date>=from&&x.date<=to&&(!state.w||x.wallet===state.w||x.to===state.w)&&(!state.c||x.cat===state.c||(state.c==='none'&&!x.cat&&groups.includes(x.kind)))&&[x.title,x.category,x.note,x.memo,x.source,x.destination,x.amount].join(' ').toLowerCase().includes((state.q||'').toLowerCase().trim()))
+  const needle=(state.q||'').toLowerCase().trim()
+  const rows=periodRows.filter(x=>(!state.flow||x.kind===state.flow)&&(!state.w||x.wallet===state.w||x.to===state.w)&&(!state.c||x.cat===state.c||(state.c==='none'&&!x.cat&&groups.includes(x.kind)))&&(!needle||[x.title,x.category,x.note,x.memo,x.source,x.destination,x.amount].join(' ').toLowerCase().includes(needle)))
   const totals=groups.map(g=>sum(rows.filter(x=>x.kind===g),x=>x.amount))
   const b=box(body)
   add(b,'small',from===to?fmt(from):fmt(from)+' – '+fmt(to))
@@ -155,8 +157,10 @@ export function view({root,state,redraw,ws,all,items,amounts,edit,del,start,go,f
    }
    return
   }
-  let day,group
-  for(const x of rows){
+  let day,group,offset=0
+  function more(){
+   const end=Math.min(rows.length,offset+50)
+   for(const x of rows.slice(offset,end)){
    if(day!==x.date){day=x.date;group=box(body,fmt(day))}
    const detail=add(group,'details','','finItem'),line=add(detail,'summary')
    const left=add(line,'span')
@@ -169,7 +173,13 @@ export function view({root,state,redraw,ws,all,items,amounts,edit,del,start,go,f
    const a=row(detail)
    if(x.linked)btn(a,'Lihat pinjaman',()=>{state.kind=x.loan.kind;state.done=Object.values(x.loan.pays||{}).reduce((n,v)=>n+v.amount,0)>=x.loan.amount;go(2)})
    else{btn(a,'Edit',()=>edit(x));del(a,'keuangan',x.id,x.original?'Hapus transfer dari kedua buku dan hitung ulang saldo?':undefined)}
+   }
+   offset=end
+   if(offset<rows.length){
+    const next=btn(body,'Lihat '+Math.min(50,rows.length-offset)+' transaksi lagi',()=>{next.remove();more()})
+   }
   }
+  more()
  }
  draw()
  if(state.tab===1)btn(root,'+',start,'primary finPlus').setAttribute('aria-label','Tambah transaksi')
