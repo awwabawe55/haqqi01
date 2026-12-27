@@ -16,7 +16,9 @@ export function render(ctx){
     #list .jrPair,#list .jrNote{display:grid;grid-template-columns:minmax(0,1fr);gap:3px;padding:10px 0;border-top:1px solid var(--navLine);overflow-wrap:anywhere}
     #list .jrLabel,.hdialog .jrLabel{font:400 13px/1.45 system-ui;color:var(--navFg);background:transparent;padding:0}
     #list .jrText{font-size:16px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
-    #list .jrNote{margin-bottom:6px}
+    #list .jrNote,.hdialog label.jrPersonal{margin:12px 0;padding:3px 0 3px 12px;border-top:0;border-left:3px solid #399475;background:transparent}
+    #list .jrNote .jrLabel,.hdialog .jrPersonal .jrLabel{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:600}
+    #list .jrNote .jrLabel::before,.hdialog .jrPersonal .jrLabel::before{content:"";width:16px;height:16px;flex:none;background:currentColor;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='black' stroke-width='2' stroke-linejoin='round' d='M4 16L17 3L21 7L8 20L3 21ZM14 6L18 10M12 21H22'/%3E%3C/svg%3E") center/contain no-repeat}
    `)
   const d=state.date,entry=data.jurnal.find(x=>x.id===d)
   const go=v=>{state.date=v;redraw()}
@@ -32,6 +34,7 @@ export function render(ctx){
    },inputs=>[...prompts,{name:'Catatan pribadi (opsional)'}].forEach((q,i)=>{
     const a=i===prompts.length?inputs.note:inputs['q'+i]
     const label=a.parentElement
+    if(a===inputs.note)label.classList.add('jrPersonal')
     const caption=document.createElement('span')
     caption.textContent=q.name
     caption.className='jrLabel'
