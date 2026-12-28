@@ -1,5 +1,5 @@
 // Riwayat per sesi, tanpa koleksi baru. Simpan hanya dokumen yang disentuh.
-const enabled=new Set(['ngaji','kegiatan','keuangan','note','jurnal','agenda','target','motor'])
+const enabled=new Set(['ngaji','kegiatan','keuangan','ide','jurnal','agenda','target','motor'])
 const plain=x=>x!==null&&typeof x==='object'&&Object.getPrototypeOf(x)===Object.prototype
 function merge(a,b){
  if(!plain(b)||!Object.keys(b).length)return b

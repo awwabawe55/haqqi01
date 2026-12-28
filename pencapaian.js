@@ -5,19 +5,22 @@ import {defaults} from './ibadah.js'
 import {calculate} from './ngaji.js'
 
 const titles=['Pemula','Perintis','Pembelajar','Konsisten','Disiplin','Tangguh','Tekun','Andal','Inspiratif','Istiqomah']
-const baseLabels={tasbih:'Tasbih Digital',ngaji:'Ngaji Harian',ibadah:'Ceklist Ibadah',kegiatan:'Kegiatan Harian',checklist:'Ceklist Harian',jurnal:'Jurnal',target:'Target',bonus:'Bonus konsistensi'}
+const baseLabels={tasbih:'Tasbih Digital',ngaji:'Ngaji Harian',ibadah:'Ceklist Ibadah',kegiatan:'Kegiatan Harian',checklist:'Ceklist Harian',jurnal:'Jurnal',note:'Ide',target:'Target',bonus:'Bonus konsistensi'}
 const signed=n=>(n>0?'+':'')+n
 function sourceLabels(defaults,saved){
  const menu=defaults||Object.entries(baseLabels).map(([key,title])=>({key,title}))
  const labels={}
- for(const {key,title} of arrange(menu,saved))if(Object.hasOwn(baseLabels,key))labels[key]=title
+ for(const item of arrange(menu,saved)){
+  const key=item.key==='ide'?'note':item.key
+  if(Object.hasOwn(baseLabels,key))labels[key]=item.title
+ }
  return {...labels,...Object.fromEntries(Object.entries(baseLabels).filter(([k])=>!labels[k]))}
 }
 const milestones=[3,7,14,30,100]
-const points={tasbihHalf:5,ngajiHalf:10,target1:10,target2:15,target3:20,tasbih:10,ngaji:20,khatam:100,ibadah:15,ibadahFull:30,kegiatan:10,kegiatanFull:20,checklist:5,checklistFull:10,jurnal:5,target:50,b3:20,b7:50,b14:100,b30:250,b100:1000}
-const keys=['preferensi','tasbih','ngaji','ibadah','ibadahItem','checklist','checklistItem','kegiatan','jurnal','target']
+const points={note:5,noteDone:15,tasbihHalf:5,ngajiHalf:10,target1:10,target2:15,target3:20,tasbih:10,ngaji:20,khatam:100,ibadah:15,ibadahFull:30,kegiatan:10,kegiatanFull:20,checklist:5,checklistFull:10,jurnal:5,target:50,b3:20,b7:50,b14:100,b30:250,b100:1000}
+const keys=['preferensi','tasbih','ngaji','ibadah','ibadahItem','checklist','checklistItem','kegiatan','jurnal','target','notes']
 const stamp=d=>Date.parse(d+'T00:00Z')/86400000
-const costs={tasbih:5,ngaji:10,ibadah:10,kegiatan:10,checklist:5,jurnal:2,target:20,bonus:0}
+const costs={note:0,tasbih:5,ngaji:10,ibadah:10,kegiatan:10,checklist:5,jurnal:2,target:20,bonus:0}
 const costFor=(p,k)=>p.xpCosts?.[k]??(k==='jurnal'?p.xpMiss??2:costs[k])
 const threshold=(p,k)=>p.xpThresholds?.[k]??50
 const stages=p=>p.xpStages||[25,50,75]
@@ -47,6 +50,28 @@ export function score(data,today,p={}){
  for(const [d,pair] of tas)ratio(d,'tasbih',...pair)
  for(const x of calculate(data.ngaji))ratio(x.id,'ngaji',x.pages,p.target||20,x.khatam*rates.khatam)
  for(const x of data.jurnal)if(x.note?.trim()||x.answers?.some(q=>String(q.answer??'').trim()))award(x.id,'jurnal',rates.jurnal)
+ // One creation award per date, one completion per current document.
+ const ideaDays=new Map()
+ if(!off.has('note'))for(const x of data.notes||[]){
+  const d=x.ideaDate
+  if(!d||d>today||!x.ideaStage)continue
+  const entry=ideaDays.get(d)||{created:false,done:0}
+  entry.created=true
+  ideaDays.set(d,entry)
+  if(x.ideaStage==='Selesai'){
+   const end=x.ideaDoneDate||d
+   if(end>today)continue
+   const finish=ideaDays.get(end)||{created:false,done:0}
+   finish.done++
+   ideaDays.set(end,finish)
+  }
+ }
+ let logged=0,doneIdeas=0
+ for(const [d,a] of ideaDays){
+  logged+=Number(a.created);doneIdeas+=a.done
+  award(d,'note',(a.created?rates.note:0)+a.done*rates.noteDone)
+ }
+ for(const [d,a] of ideaDays)if(days.get(d)?.parts.note)days.get(d).idea=a
  const tasks=new Map()
  for(const x of data.kegiatan){
   const a=tasks.get(x.date)||[0,0]
@@ -94,6 +119,7 @@ export function score(data,today,p={}){
       if(k==='bonus'&&(days.get(date)?.active||!days.get(new Date((t-1)*86400000).toISOString().slice(0,10))?.active))continue
       if(k==='kegiatan'&&!tasks.has(date))continue
       if(scheduled&&!scheduled.some(v=>due(v,date)))continue
+      if(k==='note'&&ideaDays.has(date))continue
       if(activity[k]?.has(date))continue
       const entry=days.get(date)||{date,xp:0,parts:{}}
       const cut=Math.min(balance,cost)
@@ -116,7 +142,7 @@ export function score(data,today,p={}){
  }
  if(days.size!==history.length)history=[...days.values()].sort((a,b)=>a.date.localeCompare(b.date))
  const xp=Object.keys(totals).reduce((sum,k)=>sum+totals[k]-cuts[k]+adjust[k],0)
- return {xp,streak,best,targets,cuts,adjust,totals,history:history.reverse(),rates,off}
+ return {xp,streak,best,targets,logged,doneIdeas,cuts,adjust,totals,history:history.reverse(),rates,off}
 }
 
 // Snapshot Firestore bersifat tetap. Lepaskan hasil konversi saat snapshot dibuang.
@@ -129,6 +155,7 @@ function xpRows(s,k){
   if(k==='jurnal')return {id,note:x.note?.trim()||x.answers?.some(q=>String(q.answer??'').trim())?'1':''}
   if(k==='kegiatan')return {id,date:x.date,status:x.status}
   if(k==='ngaji')return {id,hal:x.hal}
+  if(k==='notes')return {id,ideaStage:x.ideaStage,ideaDate:x.ideaDate,ideaDoneDate:x.ideaDoneDate}
   if(k==='target')return {id,due:x.due,goal:x.goal,done:x.done}
   return {...x,id}
  })
@@ -165,7 +192,7 @@ function completion(data,k){
 export function render(ctx){
  return mount({...ctx,fullHistory:true,xpRows},keys,({root,data,save,state,redraw})=>{
   const p=data.preferensi.find(x=>x.id==='utama')||{},today=ctx.date()
-  const {xp,streak,best,targets,cuts,adjust,totals,history,rates,off}=cachedScore(ctx.F,data,today,p)
+  const {xp,streak,best,targets,logged,doneIdeas,cuts,adjust,totals,history,rates,off}=cachedScore(ctx.F,data,today,p)
   const labels=sourceLabels(ctx.menuDefaults,p.menuUtama)
   const level=Math.floor(xp/500)+1,remaining=500-xp%500
   const top=row(root)
@@ -179,6 +206,7 @@ export function render(ctx){
   const rules={
    tasbih:['Minimal satu target dzikir tercapai per hari','Tidak ada hitungan pada dzikir bertarget'],
    ngaji:['Target halaman harian tercapai','Tidak membaca satu halaman pun'],
+   note:['Ide','Hari tanpa ide baru atau ide selesai (0 untuk mematikan)'],
    jurnal:['Minimal satu isian atau catatan pribadi','Hari kosong'],
    kegiatan:['Ambang tercapai','Tidak ada tugas yang selesai pada hari bertugas'],
    checklist:['Ambang tercapai','Tidak ada centang pada hari terjadwal'],
@@ -196,6 +224,10 @@ export function render(ctx){
      fields.push([key,'Tambah XP · '+title,'number',rates[key],0,100000])
     }
     if(k==='bonus')for(const n of milestones)plus('b'+n,n+' hari berturut-turut')
+    else if(k==='note'){
+     plus('note','Mencatat ide berstatus apa pun, sekali per hari')
+     plus('noteDone','Setiap ide berstatus Selesai')
+    }
     else if(k==='target'){
      stages(p).forEach((n,i)=>{
       fields.push(['stage'+i,'Tahap '+(i+1)+' (%)','number',n,1,99])
@@ -229,7 +261,7 @@ export function render(ctx){
    })
    edit.style.cssText='flex:1;min-width:0;text-align:left;overflow-wrap:anywhere'
    const [mid,full]=tierKeys(k)
-   const hint=k==='target'?stages(p).concat(100).map((n,i)=>n+'% +'+rates[i===3?k:'target'+(i+1)]).join(' · '):k==='jurnal'?'Terisi +'+rates[k]:k==='bonus'?'Bonus streak':threshold(p,k)+'% +'+rates[mid]+' · 100% +'+rates[full]
+   const hint=k==='note'?'Catat +'+rates.note+' / hari · Selesai +'+rates.noteDone+' / ide':k==='target'?stages(p).concat(100).map((n,i)=>n+'% +'+rates[i===3?k:'target'+(i+1)]).join(' · '):k==='jurnal'?'Terisi +'+rates[k]:k==='bonus'?'Bonus streak':threshold(p,k)+'% +'+rates[mid]+' · 100% +'+rates[full]
    add(line,'small',off.has(k)?'Nonaktif':hint+' · Potongan '+costFor(p,k)+' XP').style.flex='1 1 150px'
   }
   const hero=box(root,'Level '+level+' · '+titles[Math.min(level-1,9)])
@@ -256,6 +288,9 @@ export function render(ctx){
    const r=row(detail)
    add(r,'span',label+(k==='target'&&!off.has(k)?' · '+targets+' tercapai':'')).style.flex='1'
    add(r,'strong',off.has(k)?'Nonaktif':(totals[k]-cuts[k]+adjust[k]).toLocaleString('id-ID')+' XP')
+   if(k==='note'&&!off.has(k)){
+    add(detail,'small',logged+' hari mencatat · '+doneIdeas+' ide selesai')
+   }
    if(cuts[k]||adjust[k])add(detail,'small','Diperoleh '+totals[k]+' · Potongan −'+cuts[k]+' · Koreksi '+signed(adjust[k]))
   }
   add(detail,'p','Potongan harian dimulai setelah XP pertama di tiap menu dan hanya berlaku untuk hari yang sudah lewat. Koreksi manual mengubah saldo tanpa mengubah streak.')
@@ -267,6 +302,7 @@ export function render(ctx){
    const line=add(log,'details')
    line.style.padding='7px 0'
    add(line,'summary',fmt(a.date)+' · '+signed(a.xp)+' XP')
+   if(a.idea)add(line,'p',[a.idea.created?'Mencatat ide +'+rates.note+' XP':'',a.idea.done?a.idea.done+' ide selesai +'+(a.idea.done*rates.noteDone)+' XP':''].filter(Boolean).join(' · '))
    add(line,'small',Object.entries(a.parts).map(([k,n])=>(k.startsWith('cut_')?'Potongan · '+labels[k.slice(4)]:labels[k])+' '+signed(n)).join(' · '))
   }
   const nav=row(log)

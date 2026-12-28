@@ -2,11 +2,11 @@ export function arrange(defaults,saved){
  const map=new Map(defaults.map(x=>[x.key,x]))
  const result=[]
  if(Array.isArray(saved))for(const x of saved){
-  const item=map.get(x?.key)
+  const item=map.get(x?.key==='note'&&map.has('ide')?'ide':x?.key)
   if(!item)continue
   const title=typeof x.title==='string'?x.title.trim().slice(0,40):''
-  result.push({...item,title:title||item.title})
-  map.delete(x.key)
+  result.push({...item,title:item.key==='ide'&&title==='Note'?item.title:(title||item.title)})
+  map.delete(item.key)
  }
  return result.concat([...map.values()].map(x=>({...x})))
 }

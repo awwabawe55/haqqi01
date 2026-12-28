@@ -90,12 +90,12 @@ window.addEventListener('pageshow',clock)
 const names=['Tasbih Digital','Catatan Ngaji','Checklist Ibadah','Catatan Keuangan','Catatan Hutang','Kegiatan Harian','Checklist Kegiatan']
 const icons=['M12 5a8 8 0 1 0 .1 0 M12 5V1 M9 1h6 M12 9v4l3 2','M12 6Q6 3 2 5v14q5-2 10 1 5-3 10-1V5q-4-2-10 1v14','M8 4H4v17h16V4h-4 M8 2h8v5H8z M8 13l3 3 5-6','M21 8H3V5l15-3v6 M3 8v13h18V8 M21 12h-6v5h6','M4 7h16l-4-4 M20 17H4l4 4','M3 5h18v16H3z M3 10h18 M8 2v5 M16 2v5 M7 15h5','M2 6l2 2 4-5 M11 6h10 M2 16l2 2 4-5 M11 16h10']
 function btn(parent,text,fn){let b=document.createElement('button');b.textContent=text;b.onclick=fn;parent.append(b);return b}
-names.push('Note')
+names.push('Ide')
 icons.push('M14 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-9 M10 14l1-4 8-8 3 3-8 8z M17 4l3 3 M7 17h9')
 names[5]='Catatan Kegiatan Harian'
 names.push('Pengaturan')
 icons.push('M3 6h7m4 0h7M3 18h11m4 0h3M3 12h3m4 0h11M10 4h4v4h-4zM6 10h4v4H6zM14 16h4v4h-4z')
-const pages=['tasbih','ngaji','ibadah','keuangan','hutang','kegiatan','checklist','note','pengaturan']
+const pages=['tasbih','ngaji','ibadah','keuangan','hutang','kegiatan','checklist','ide','pengaturan']
 names.splice(8,0,'Perawatan Motor')
 pages.splice(8,0,'motor')
 icons.splice(8,0,'M9 16a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0 M22 16a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0 M5.5 16 10 9h5l-4 7H5.5 M18.5 16 14 5h-3 M10 9H5')
@@ -127,6 +127,7 @@ const menus=bindMenus(pages,names,[el('grid'),document.querySelector('#hqMenus d
 const homeTitle=document.title
 function route(){
  const key=location.hash.slice(1).toLowerCase()
+ if(key==='note'){const i=pages.indexOf('ide');history.replaceState(history.state,'',address(i));return i}
  const i=pages.indexOf(key==='hutang'?'keuangan':key==='tasbihdigital'?'tasbih':key)
  if(i<0&&location.hash)history.replaceState(null,'',address(-1))
  return i

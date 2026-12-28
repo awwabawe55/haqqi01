@@ -132,7 +132,7 @@ export function mount(ctx,keys,draw){
   if(ctx.xpRows&&k!=='preferensi'){
    if(!data.preferensi)return
    const off=data.preferensi.find(p=>p.id==='utama')?.xpOff||[]
-   if(off.includes(k.replace(/Item$/,''))){
+   if(off.includes(k==='notes'?'note':k.replace(/Item$/,''))){
     old?.stop(true)
     subscriptions.delete(k)
     data[k]??=[]
