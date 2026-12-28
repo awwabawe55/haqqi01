@@ -1,5 +1,5 @@
 import {arrange} from './menu.js'
-import {mount,add,btn,row,box,form,fmt,metrics} from './inti.js'
+import {mount,add,btn,row,box,form,fmt,metrics,id} from './inti.js'
 import {items,due} from './daftar.js'
 import {defaults} from './ibadah.js'
 import {calculate} from './ngaji.js'
@@ -191,8 +191,7 @@ function completion(data,k){
 
 function explain(inputs,k,p){
  const [mid,full]=tierKeys(k)
- const host=inputs.adjust.parentElement
- add(host,'small','Jika +10 diganti +20, bonus manual menjadi 20 XP. Isi 0 untuk menghapusnya.')
+ const host=inputs.cut.parentElement
  const sample=add(host,'small')
  host.after?.(sample)
  sample.style.cssText='display:block;white-space:pre-line;line-height:1.55;padding:10px;margin-top:8px;border-left:3px solid #439c79;background:#489e7710;font-size:13px'
@@ -226,22 +225,107 @@ function explain(inputs,k,p){
   else if(k==='bonus')lines.push('Jika mendapat XP selama 7 hari berturut-turut, total bonus hari ke-3 dan ke-7 adalah '+(value('b3')+value('b7'))+' XP.')
   const cut=value('cut')
   lines.push(!cut?'Tidak ada potongan otomatis.':k==='target'?'Potongan '+cut+' XP per target yang terlambat dan belum selesai.':k==='bonus'?'Bonus berkurang hingga '+cut+' XP sekali saat rangkaian hari terputus.':'Hari kosong → potongan hingga '+cut+' XP setelah hari berganti.')
-  const v=Number(String(inputs.adjust.value).trim().replace('−','-'))
-  if(Number.isInteger(v)&&v)lines.push('Contoh jika saldo 100 XP, setelah penyesuaian menjadi '+Math.max(0,100+v)+' XP.')
   sample.textContent=inputs.use.value==='Nonaktif'?'Perolehan dan potongan XP dari menu ini tidak dihitung.':lines.join('\n')
  }
  for(const input of Object.values(inputs))input.oninput=input.onchange=update
  update()
 }
 
+// One bucket per creation month. Keep its key stable even if an entry is rescheduled.
+const manualCache=new WeakMap()
+function ledger(docs){
+ if(manualCache.has(docs))return manualCache.get(docs)
+ const entries=[]
+ for(const doc of docs)for(const [key,x] of Object.entries(doc.entries||{})){
+  if(x&&Object.hasOwn(baseLabels,x.menu)&&Number.isSafeInteger(x.amount)&&x.date)
+   entries.push({...x,key,bucket:doc.id})
+ }
+ entries.sort((a,b)=>b.date.localeCompare(a.date)||b.created-a.created)
+ manualCache.set(docs,entries)
+ return entries
+}
+function withManual(base,entries,today,p){
+ const adjust={...base.adjust},net={}
+ for(const x of entries){
+  if(x.date>today||base.off.has(x.menu))continue
+  net[x.menu]=(net[x.menu]||0)+x.amount
+ }
+ let xp=base.xp
+ for(const [k,n] of Object.entries(net)){
+  adjust[k]=Math.max(base.cuts[k]-base.totals[k],(p.xpAdjust?.[k]||0)+n)
+  xp+=adjust[k]-base.adjust[k]
+ }
+ return {...base,adjust,xp}
+}
+function manualPanel(root,top,entries,today,labels,off,p,state,redraw,save,safe,F){
+ const choices=Object.entries(labels).map(([key,name])=>({key,name}))
+ function edit(x){
+  const key=x?.key||id()
+  const menu=x?.menu||choices.find(c=>!off.has(c.key))?.key||choices[0].key
+  form(x?'Edit bonus atau potongan':'Tambah bonus atau potongan',[
+   ['date','Tanggal berlaku','date',x?.date||today,'1900-01-01','9999-12-31'],
+   ['menu','Menu',choices,menu],
+   ['kind','Jenis',['Bonus','Potongan'],x?.amount<0?'Potongan':'Bonus'],
+   ['amount','Jumlah XP (isi angka positif)','number',Math.abs(x?.amount||5),1,9999999],
+   ['reason','?Alasan (opsional)','text',x?.reason||'']
+  ],v=>{
+   if(off.has(v.menu))throw Error('Aktifkan dulu menu ini di Atur XP.')
+   const entry={menu:v.menu,date:v.date,amount:v.amount*(v.kind==='Bonus'?1:-1),reason:v.reason,created:x?.created||Date.now()}
+   state.manualMonth=v.date.slice(0,7);state.manualOpen=true;state.manualPage=0
+   return save('xpManual',x?.bucket||state.manualMonth,{entries:{[key]:entry}},true)
+  },inputs=>{
+   add(inputs.reason.parentElement,'small','Setiap entri dijumlahkan. Tanggal mendatang baru dihitung saat tanggalnya tiba.')
+  })
+ }
+ btn(top,'＋ Bonus / potongan',()=>edit())
+ const panel=add(root,'details','','hbox')
+ add(panel,'summary','Riwayat bonus dan potongan manual')
+ panel.open=!!state.manualOpen
+ panel.ontoggle=()=>{if(panel.isConnected)state.manualOpen=panel.open}
+ const month=state.manualMonth||today.slice(0,7)
+ const line=row(panel)
+ const picker=add(line,'input');picker.type='month';picker.value=month
+ picker.setAttribute('aria-label','Bulan bonus dan potongan')
+ picker.onchange=()=>{if(picker.value){state.manualMonth=picker.value;state.manualPage=0;state.manualOpen=true;redraw()}}
+ const list=entries.filter(x=>x.date.startsWith(month+'-'))
+ const active=list.filter(x=>x.date<=today&&!off.has(x.menu))
+ const total=active.reduce((n,x)=>n+x.amount,0)
+ add(panel,'p',list.length?'Total manual yang berlaku pada bulan pilihan · '+signed(total)+' XP':'Belum ada entri untuk bulan ini.')
+ const start=Math.min(state.manualPage||0,Math.max(0,Math.floor((list.length-1)/10)*10))
+ for(const x of list.slice(start,start+10)){
+  const r=row(panel)
+  const text=add(r,'div');text.style.cssText='flex:1 1 155px;overflow-wrap:anywhere'
+  add(text,'strong',labels[x.menu]+' · '+signed(x.amount)+' XP')
+  add(text,'div',fmt(x.date)+(off.has(x.menu)?' · Nonaktif':x.date>today?' · Terjadwal':''))
+  if(x.reason)add(text,'small',x.reason)
+  btn(r,'Edit',()=>edit(x))
+  btn(r,'Hapus',()=>{
+   if(confirm('Hapus '+signed(x.amount)+' XP untuk '+labels[x.menu]+' pada '+fmt(x.date)+'?'))
+    safe(()=>save('xpManual',x.bucket,{entries:{[x.key]:F.deleteField()}},true))
+  },'danger')
+ }
+ const nav=row(panel)
+ function go(n){state.manualOpen=true;state.manualPage=n;redraw()}
+ if(start)btn(nav,'Lebih baru',()=>go(start-10))
+ if(start+10<list.length)btn(nav,'Lebih lama',()=>go(start+10))
+ for(const [k,n] of Object.entries(p.xpAdjust||{}))if(n&&labels[k]){
+  const r=row(panel)
+  add(r,'span','Penyesuaian lama tanpa tanggal · '+labels[k]+' '+signed(n)+' XP'+(off.has(k)?' (nonaktif)':''))
+  btn(r,'Hapus',()=>{if(confirm('Hapus penyesuaian lama ini?'))safe(()=>save('preferensi','utama',{xpAdjust:{[k]:0}},true))},'danger')
+ }
+ add(panel,'small','Poin berlaku lintas bulan. Jika total suatu menu kurang dari 0, yang ditampilkan 0. Sisa potongan tetap masuk perhitungan berikutnya. Poin manual tidak mengubah hitungan hari berturut-turut.')
+}
+
 export function render(ctx){
- return mount({...ctx,fullHistory:true,xpRows},keys,({root,data,save,state,redraw})=>{
+ return mount({...ctx,fullHistory:true,xpRows},[...keys,'xpManual'],({root,data,save,state,redraw,safe})=>{
   const p=data.preferensi.find(x=>x.id==='utama')||{},today=ctx.date()
-  const {xp,streak,best,targets,logged,doneIdeas,cuts,adjust,totals,history,rates,off}=cachedScore(ctx.F,data,today,p)
+  const entries=ledger(data.xpManual)
+  const {xp,streak,best,targets,logged,doneIdeas,cuts,adjust,totals,history,rates,off}=withManual(cachedScore(ctx.F,data,today,p),entries,today,p)
   const labels=sourceLabels(ctx.menuDefaults,p.menuUtama)
   const level=Math.floor(xp/500)+1,remaining=500-xp%500
   const top=row(root)
   btn(top,'Catatan',()=>form('Catatan pencapaian',[['note','?Refleksi dan rencana pribadi','textarea',p.xpNote||'']],v=>save('preferensi','utama',{xpNote:v.note},true)),'primary')
+  manualPanel(root,top,entries,today,labels,off,p,state,redraw,save,safe,ctx.F)
   const settings=add(root,'details','','hbox')
   add(settings,'summary','Atur XP')
   settings.open=!!state.editXP
@@ -287,17 +371,14 @@ export function render(ctx){
      plus(full,'XP jika mencapai 100% dari target')
      if(k==='ngaji')plus('khatam','Bonus XP setiap khatam')
     }
-    fields.push(['cut',cutsWhen[k]+' (XP)','number',costFor(p,k),0,100000],
-     ['adjust','Penyesuaian manual (+10, −5, atau 0 untuk membatalkan)','text',String(p.xpAdjust?.[k]||0)])
+    fields.push(['cut',cutsWhen[k]+' (XP)','number',costFor(p,k),0,100000])
     form('Atur XP · '+label,fields,v=>{
      const [mid,full]=tierKeys(k)
      if(k==='target'&&!(v.stage0<v.stage1&&v.stage1<v.stage2))throw Error('Persentase tahap harus berurutan dari kecil ke besar.')
      if(v.min!==undefined&&v[full]<v[mid])throw Error('Poin untuk target penuh tidak boleh lebih kecil dari poin untuk target sebagian.')
-     const correction=v.adjust.replace('−','-')
-     if(!/^[+-]?\d{1,7}$/.test(correction))throw Error('Masukkan bilangan bulat, misalnya 10, -5 atau 0.')
      const disabled=new Set(off)
      if(v.use==='Aktif')disabled.delete(k);else disabled.add(k)
-     const values={xpOff:[...disabled],xpRates:Object.fromEntries(ids.map(key=>[key,v[key]])),xpCosts:{[k]:v.cut},xpAdjust:{[k]:Number(correction)}}
+     const values={xpOff:[...disabled],xpRates:Object.fromEntries(ids.map(key=>[key,v[key]])),xpCosts:{[k]:v.cut}}
      if(k==='target')values.xpStages=[v.stage0,v.stage1,v.stage2]
      if(v.min!==undefined)values.xpThresholds={[k]:v.min}
      if(k==='jurnal')values.xpMiss=v.cut
@@ -316,7 +397,7 @@ export function render(ctx){
   bar.style.cssText='display:block;width:100%;height:12px;accent-color:#248064;margin:8px 0'
   bar.setAttribute('aria-label','Progres level')
   add(hero,'small',remaining+' XP lagi menuju level '+(level+1))
-  metrics(root,[['XP hari ini',history[0]?.date===today?history[0].xp:0],['Berturut-turut',streak+' hari'],['Rekor terlama',best+' hari']])
+  metrics(root,[['XP aktivitas hari ini',history[0]?.date===today?history[0].xp:0],['Berturut-turut',streak+' hari'],['Rekor terlama',best+' hari']])
   if(p.xpNote){
    const note=box(root,'Catatan')
    add(note,'div',p.xpNote).style.cssText='white-space:pre-wrap;overflow-wrap:anywhere'
@@ -341,7 +422,7 @@ export function render(ctx){
   }
   add(detail,'p','Potongan harian baru berlaku setelah kamu pernah mendapat XP di menu itu. Hari ini belum dipotong. Penyesuaian manual mengubah total XP tanpa mengubah hitungan hari berturut-turut.')
   add(detail,'small','Bonus tiap tahap target dihitung sekali berdasarkan progres terkini. XP mengikuti data dan aturan saat ini. Poin ibadah hanya untuk memantau kebiasaan.')
-  const log=box(root,'Riwayat XP harian')
+  const log=box(root,'Riwayat XP aktivitas harian')
   if(!history.length)add(log,'p','Belum ada poin dari aktivitas harian.')
   if(history.length)add(log,'small','Ketuk tanggal untuk melihat poin yang kamu dapat dan potongannya.')
   const start=state.offset=Math.min(state.offset||0,Math.max(0,Math.floor((history.length-1)/10)*10))
