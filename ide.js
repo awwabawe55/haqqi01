@@ -69,6 +69,8 @@ export function render({el,msg,user,db,F,historyUI}){
  @media(forced-colors:active){#panel #list .ntEdit :is(input,textarea):focus{outline:1px solid Highlight}}
  `)
  make(root,'style',`
+ #list .ideaFilters[hidden],#list .ideaMeta[hidden]{display:none!important}
+ #panel #list .ntEdit:has(.ideaMeta[hidden])>textarea{min-height:48dvh}
  #list .ideaFilters{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
  #list .ideaFilters select{flex:1 1 120px;min-width:0;width:0;padding:6px;font-size:13px}
  #list .ideaMeta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:10px 0}
@@ -83,11 +85,27 @@ export function render({el,msg,user,db,F,historyUI}){
  @media(min-width:760px){#list .ideaMeta{grid-template-columns:repeat(4,minmax(0,1fr))}}
  `)
  const overview=make(root,'div')
+ let plain=false
+ const isNote=r=>r.kind==='note'||(!r.kind&&!r.ideaStage&&!r.ideaRank&&!r.ideaNext&&!r.ideaCategory)
+ const tabs=make(overview,'div','','ntBar')
+ const ideasTab=button(tabs,'Ide',()=>switchTab(false),'ntPrimary')
+ const notesTab=button(tabs,'Catatan',()=>switchTab(true))
+ function switchTab(value){
+  plain=value
+  ideasTab.className=plain?'':'ntPrimary'
+  notesTab.className=plain?'ntPrimary':''
+  allBtn.textContent=plain?'Semua Catatan':'Semua Ide'
+  addEntry.textContent=plain?'＋ Catatan':'＋ Ide'
+  search.placeholder=plain?'Cari judul atau isi…':'Cari ide atau langkah…'
+  filters.hidden=plain
+  stageFilter.value=rankFilter.value=catFilter.value=''
+  choose('all')
+ }
  const nav=make(overview,'div','','ntNav')
  const folders=make(overview,'div','','ntBar ntFolders')
  const bar=make(overview,'div','','ntBar')
  const search=make(bar,'input');search.type='search';search.placeholder='Cari ide atau langkah…'
- button(bar,'＋ Ide',()=>open(),'ntPrimary')
+ const addEntry=button(bar,'＋ Ide',()=>open(),'ntPrimary')
  const stages=['Ide baru','Dipertimbangkan','Dikerjakan','Selesai']
  const priorities=['Tinggi','Sedang','Rendah']
  function list(parent,label,values,empty){
@@ -181,7 +199,7 @@ export function render({el,msg,user,db,F,historyUI}){
    const key=selected
    button(folders,'Ubah nama',()=>editFolder(key))
    button(folders,'Hapus folder',async()=>{
-    if(!confirm('Hapus folder “'+names.get(key)+'”? Catatannya tetap ada di Semua Ide.'))return
+    if(!confirm('Hapus folder “'+names.get(key)+'”? Isi folder tetap ada di tab masing-masing.'))return
     try{await F.setDoc(pref,{noteFolders:{[key]:null}},{merge:true})}
     catch{if(!closed)msg('Gagal menghapus folder.')}
    })
@@ -198,11 +216,12 @@ export function render({el,msg,user,db,F,historyUI}){
  const format=new Intl.DateTimeFormat('id-ID',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',timeZone:'Asia/Jakarta'})
  function draw(){
   const q=search.value.trim().toLowerCase()
-  const matches=rows.filter(r=>(selected==='all'||(selected==='pinned'?r.pinned:r.folder===selected))&&
+  const matches=rows.filter(r=>isNote(r)===plain&&(selected==='all'||(selected==='pinned'?r.pinned:r.folder===selected))&&
    (!stageFilter.value||r.ideaStage===stageFilter.value)&&(!rankFilter.value||r.ideaRank===rankFilter.value)&&
    (!catFilter.value||r.ideaCategory===catFilter.value)&&(!q||[r.title,r.body,r.ideaNext,r.ideaCategory].join(' ').toLowerCase().includes(q)))
   grid.replaceChildren()
-  summary.textContent=loading?'Memuat…':!rows.length?'Belum ada ide. Ketuk ＋ Ide untuk mulai menulis.':!matches.length?'Ide tidak ditemukan.':matches.length+' ide · '+matches.filter(x=>x.pinned).length+' disematkan'
+  const noun=plain?'catatan':'ide'
+  summary.textContent=loading?'Memuat…':!matches.length?(rows.some(r=>isNote(r)===plain)?'Tidak ada '+noun+' yang cocok.':'Belum ada '+noun+'. Ketuk '+addEntry.textContent+' untuk mulai menulis.'):matches.length+' '+noun+' · '+matches.filter(x=>x.pinned).length+' disematkan'
   for(const r of matches){
    const card=make(grid,'article','','ntCard'+(r.pinned?' ntPinned':''))
    if(names.has(r.folder))make(card,'div',names.get(r.folder),'ntBadge')
@@ -227,7 +246,11 @@ export function render({el,msg,user,db,F,historyUI}){
   current.folder=r?r.folder:selected
   options(current.folder)
   title.value=r?.title||'';body.value=r?.body||''
-  fill(r)
+  meta.hidden=plain
+  title.placeholder=plain?'Judul':'Judul ide'
+  body.placeholder=plain?'Catatan':'Deskripsi ide'
+  for(const field of [title,body])field.setAttribute('aria-label',field.placeholder)
+  fill(plain?null:r)
   status.textContent='Tersimpan otomatis saat Anda menulis.'
   search.value='';body.focus();historyUI?.paint()
  }
@@ -235,14 +258,16 @@ export function render({el,msg,user,db,F,historyUI}){
   clearTimeout(timer)
   const c=current
   if(!c?.dirty)return
-  if(!title.value.trim()&&!body.value.trim()&&!next.value.trim()){
+  if(!title.value.trim()&&!body.value.trim()&&(plain||!next.value.trim())){
    status.textContent=c.exists?'Isi catatan atau pilih Hapus.':'Catatan kosong tidak disimpan.'
    if(!c.exists)c.dirty=false
    return
   }
-  const data={title:title.value.trim(),body:body.value,ideaStage:stage.value,ideaRank:rank.value,ideaCategory:category.value.trim(),ideaDate:created.value||localDate(Date.now()),ideaNext:next.value.trim(),updated:Date.now()}
-  c.doneDate=stage.value==='Selesai'?(c.doneDate||localDate(Date.now())):''
-  data.ideaDoneDate=c.doneDate
+  const data={title:title.value.trim(),body:body.value,kind:plain?'note':'idea',updated:Date.now()}
+  if(!plain){
+   c.doneDate=stage.value==='Selesai'?(c.doneDate||localDate(Date.now())):''
+   Object.assign(data,{ideaStage:stage.value,ideaRank:rank.value,ideaCategory:category.value.trim(),ideaDate:created.value||localDate(Date.now()),ideaNext:next.value.trim(),ideaDoneDate:c.doneDate})
+  }
   if(ready)data.folder=folder.value
   c.dirty=false;c.pending++;status.textContent='Menyimpan…'
   const creating=!c.exists
