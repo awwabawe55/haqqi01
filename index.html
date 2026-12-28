@@ -4,10 +4,26 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#064c3b">
+<link rel="manifest" href="./manifest.json">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<link rel="icon" href="./icon-192.png">
 <title>HAQQI · Personal Life Management</title>
-<meta name="haqqi-version" content="5.25.0">
+<meta name="haqqi-version" content="5.26.0">
 <script>
 const release=document.querySelector('meta[name="haqqi-version"]').content
+if('serviceWorker' in navigator){
+ window.addEventListener('load',async()=>{
+  try{
+   const reg=await navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'})
+   const prefix='haqqi-assets:'+reg.scope
+   for(const key of await caches.keys()){
+    if(!key.startsWith(prefix))continue
+    const v=key.slice(prefix.length)
+    if(/^\d+\.\d+\.\d+$/.test(v)&&v.localeCompare(release,'en',{numeric:true})<0)await caches.delete(key)
+   }
+  }catch(e){console.warn('Cache aplikasi tidak tersedia',e)}
+ },{once:true})
+}
 const url=new URL(location.href)
 const refreshKey=url.searchParams.get('fresh')
 const suffix='?v='+release+(/^\d{13}$/.test(refreshKey)?'&fresh='+refreshKey:'')

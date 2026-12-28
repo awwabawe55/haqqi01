@@ -18,7 +18,7 @@ export function render(ctx){return mount(ctx,['preferensi'],({root,data,save})=>
  label()
  updatePanel(box(root,'Pembaruan HAQQI'))
  const memory=box(root,'Cache sementara')
- add(memory,'p','HAQQI memakai memori tab ini untuk mempercepat perpindahan menu. Hapus hanya jika tampilan bermasalah. Data akan dimuat ulang dari Firebase.')
+ add(memory,'p','HAQQI memakai memori tab dan cache file aplikasi untuk mempercepat perpindahan menu. Hapus hanya jika tampilan bermasalah. Data akan dimuat ulang dari Firebase.')
  const clear=btn(memory,'Hapus cache',()=>clearSession(ctx,clear))
 })}
 
@@ -88,7 +88,7 @@ function editor(defaults,saved,save){
 export async function clearSession(ctx,button){
  const blocked=()=>!ctx.active()||!navigator.onLine||document.querySelector('dialog[open]')||ctx.el('sync').textContent
  if(blocked())return alert('Pastikan internet tersambung dan sinkronisasi selesai.')
- if(!confirm('Hapus cache sementara di tab ini dan muat ulang HAQQI? Catatan di Firebase dan akun tetap tersimpan.'))return
+ if(!confirm('Hapus cache file aplikasi dan memori tab ini dan muat ulang HAQQI? Catatan di Firebase dan akun tetap tersimpan.'))return
  let timer
  button.disabled=true
  button.textContent='Memeriksa sinkronisasi…'
@@ -96,6 +96,11 @@ export async function clearSession(ctx,button){
   await Promise.race([ctx.F.waitForPendingWrites(ctx.db),new Promise((_,reject)=>{timer=setTimeout(reject,12000)})])
   if(!ctx.active())return
   if(blocked())throw Error()
+  if(typeof window!=='undefined'&&window.caches&&window.location){
+   const prefix='haqqi-assets:'+new URL('./',window.location.href).href
+   for(const key of await caches.keys())if(key.startsWith(prefix))await caches.delete(key)
+   if(!ctx.active()||blocked())return
+  }
   location.reload()
  }catch{
   if(ctx.active())alert('Cache belum dihapus. Tunggu sinkronisasi dan coba lagi.')
