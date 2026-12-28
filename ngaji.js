@@ -30,7 +30,7 @@ export function totals(list){
  return [list.length,sum(list,x=>x.pages),round(sum(list,x=>x.juzDiff)),sum(list,x=>x.khatam)]
 }
 export function render(ctx){const back=ctx.el('back')
- const stop=mount(ctx,['ngaji','preferensi'],({root,data,state,redraw,save,del})=>{
+ const stop=mount(ctx,['ngaji','preferensi'],({root,data,state,redraw,save,del,remove,safe})=>{
  const base=data.ngaji.find(x=>x.id==='awal'),all=calculate(data.ngaji)
  const d=state.date,cur=all.find(x=>x.id===d),prev=all.filter(x=>x.id<d).at(-1)||base
  const target=data.preferensi.find(x=>x.id==='utama')?.target||20
@@ -55,17 +55,21 @@ export function render(ctx){const back=ctx.el('back')
   ['ayat','surah','juz','hal'].map((k,i)=>[['Ayat','Surah','Juz','Halaman'][i],...previous.map(x=>x[k]??'—'),cur?.[k]??'—']))
  add(b,'p','Perbarui posisi terakhir setiap selesai membaca. Selisih dihitung dari hari tercatat sebelumnya. Setelah halaman 604, lanjutkan dari halaman 1.')
  const a=row(b)
- function edit(d,cur){
+ function storeDay(d,cur,v){
  const prev=cur?.start||all.filter(x=>x.id<d).at(-1)||base
+  v.ayat=v.ayat||''
+  v.juz=position(v.hal)
+  if(v.hal!==cur?.hal&&v.hal<prev.hal&&prev.hal<604&&!confirm('Halaman lebih kecil dari sebelumnya. Hitung sebagai melewati khatam?'))throw Error('Silakan periksa halaman.')
+  const next=all.find(x=>x.id>d)
+  if(next&&v.hal!==cur?.hal&&v.hal>next.hal&&v.hal<604&&!confirm('Posisi ini melewati catatan berikutnya. Catatan berikutnya akan dihitung sebagai siklus baru. Lanjutkan?'))throw Error('Periksa kembali posisi.')
+  return save('ngaji',d,v)
+ }
+ function edit(d,cur){
  form(fmt(d),[
- ['ayat','Ayat','number',cur?.ayat||'',1,286],['surah','Surah · nama atau nomor','text',cur?.surah||''],
+ ['ayat','?Ayat (opsional)','number',cur?.ayat||'',1,286],['surah','?Surah · nama atau nomor (opsional)','text',cur?.surah||''],
  ['hal','Halaman terakhir selesai dibaca','number',cur?.hal||'',1,604],['juz','Juz (otomatis)','number',cur?.juz||'',1,30]
  ],v=>{
-  v.juz=position(v.hal)
-  if(v.hal<prev.hal&&prev.hal<604&&!confirm('Halaman lebih kecil dari sebelumnya. Hitung sebagai melewati khatam?'))throw Error('Silakan periksa halaman.')
-  const next=all.find(x=>x.id>d)
-  if(next&&v.hal>next.hal&&v.hal<604&&!confirm('Posisi ini melewati catatan berikutnya. Catatan berikutnya akan dihitung sebagai siklus baru. Lanjutkan?'))throw Error('Periksa kembali posisi.')
-  return save('ngaji',d,v)
+  return storeDay(d,cur,v)
  },linkJuz)
  }
  btn(a,cur?'Perbarui bacaan':'＋ Catat bacaan',()=>edit(d,cur),'primary')
@@ -77,33 +81,89 @@ export function render(ctx){const back=ctx.el('back')
  const [count,pages,juz,khatam]=totals(list)
  add(summary,'h3',pages+' halaman · '+display(juz)+' juz · '+khatam+' khatam')
  add(summary,'small',count+' hari tercatat · '+sum(all,x=>x.khatam)+' khatam seluruhnya')
- add(summary,'p','Jumlah juz dihitung dari porsi halaman yang dibaca di setiap juz. Tanda - berarti tidak ada catatan.')
+ add(summary,'p','Ketuk Ayat, Surah, atau Halaman untuk mengisi atau mengedit. Ketuk tanggal untuk menghapus bacaan hari itu.')
  add(root,'style',`#list .ngRec{max-height:49dvh;overflow:auto;margin:8px 0}
  #list .ngRec :is(td,th){padding:5px 7px;font-size:13px}
  #list .ngRec th{z-index:2}
  #list .ngRec button{padding:5px 7px;min-height:32px;font-size:12px;margin-right:4px;border-radius:9px}
  #list .ngRec .ngDay{background:var(--navSoft)}
- #list .ngRec td:nth-child(n+3){text-align:center}`)
+ #list .ngRec td:nth-child(n+2){text-align:center}
+ #list .ngRec .ngField{width:68px;min-width:0;max-width:none;background:transparent;color:inherit;border:0;border-radius:5px;padding:5px 2px;height:34px;text-align:center;font-size:14px;cursor:text;appearance:textfield}
+ #list .ngRec .ngField[type=text]{width:108px}
+ #list .ngRec .ngField:focus{outline:1px solid #459978;background:var(--navSoft);font-size:16px}
+ #list .ngRec .ngDate{background:transparent;border:0;color:var(--navFg);text-decoration:underline dotted;text-underline-offset:4px;padding:0}
+ #list .ngRec .ngTools{position:sticky;left:0;display:flex;width:fit-content;gap:4px;align-items:center}
+ #list .ngRec .ngTools[hidden]{display:none}
+ #list .ngRec td{padding:2px 5px}
+ #list .ngRec .ngFoot{background:var(--navSoft)}`)
  const h=['Tanggal','Ayat','Surah','Posisi juz','Halaman','Jumlah halaman','Jumlah juz','Khatam']
  const values=[],lookup=new Map(list.map(x=>[x.id,x]))
  const wrap=add(summary,'div','','hscroll ngRec'),t=add(wrap,'table'),head=add(t,'tr')
- ;['Tanggal','Aksi',...h.slice(1)].forEach(v=>add(head,'th',v))
+ h.forEach(v=>add(head,'th',v))
  const today=ctx.date()
  let focus
  for(const day of dates(month)){
   const x=lookup.get(day),tr=add(t,'tr','',day===today?'ngDay':'')
   const label=fmt(day)
-  add(tr,'td',label)
-  const actions=add(tr,'td')
+  const dateCell=add(tr,'td')
+  const cells=x?[x.ayat||'-',x.surah||'-',x.juz,x.hal,x.pages,round(x.juzDiff),x.khatam]:Array(7).fill('-')
+  const fields={},draft=state.drafts??=new Map()
+  const allowed=day>=base.date&&day<=today
   if(x){
-   btn(actions,'Edit',()=>edit(day,x)).setAttribute('aria-label','Edit '+label)
-   del(actions,'ngaji',day,'Hapus bacaan '+label+'? Selisih catatan berikutnya akan dihitung ulang.')
-  }else if(day>=base.date&&day<=today)btn(actions,'＋ Isi',()=>edit(day)).setAttribute('aria-label','Isi '+label)
-  else actions.textContent='-'
-  const cells=x?[x.ayat,x.surah,x.juz,x.hal,x.pages,round(x.juzDiff),x.khatam]:Array(7).fill('-')
-  cells.forEach((v,i)=>add(tr,'td',x&&i===5?display(v):v))
+   const erase=btn(dateCell,label,()=>{
+    if(confirm('Hapus seluruh bacaan '+label+' dan hitung ulang selisih?')){
+     draft.delete(day)
+     safe(()=>remove('ngaji',day))
+    }
+   },'ngDate')
+   erase.title='Hapus bacaan '+label
+   erase.setAttribute('aria-label',erase.title)
+  }else dateCell.textContent=label
+  const keys=['ayat','surah',null,'hal']
+  const read=()=>({ayat:fields.ayat.value,surah:fields.surah.value,hal:fields.hal.value})
+  let tools,foot,commit,cancel
+  const cols=cells.map((v,i)=>{
+   const td=add(tr,'td'),k=keys[i]
+   if(!allowed||!k){td.textContent=x&&i===5?display(v):v;return td}
+   const input=fields[k]=add(td,'input','','ngField')
+   input.type=k==='surah'?'text':'number'
+   input.placeholder='-'
+   input.setAttribute('aria-label',h[i+1]+' '+label)
+   if(k==='surah')input.maxLength=150
+   else{input.inputMode='numeric';input.min=1;input.max=k==='hal'?604:286;input.required=k==='hal'}
+   input.value=draft.get(day)?.[k]??x?.[k]??''
+   input.oninput=()=>{
+    draft.set(day,read())
+    tools.hidden=foot.hidden=false
+    cols[2].textContent=fields.hal.validity.valid?position(+fields.hal.value):'-'
+    for(const j of [4,5,6])cols[j].textContent='-'
+   }
+   input.onkeydown=e=>{if(e.key==='Enter'&&!tools.hidden)commit.click();if(e.key==='Escape')cancel.click()}
+   return td
+  })
+  if(allowed){
+   foot=add(t,'tr','','ngFoot')
+   const holder=add(foot,'td')
+   holder.colSpan=h.length
+   tools=add(holder,'div','','ngTools')
+   tools.hidden=foot.hidden=!draft.has(day)
+   commit=btn(tools,'Simpan',async()=>{
+    const v=read()
+    for(const field of Object.values(fields))if(!field.reportValidity())return
+    state.lastNg=day;commit.disabled=true
+    try{
+     const write=storeDay(day,x,{hal:+v.hal,ayat:+v.ayat,surah:v.surah.trim()})
+     draft.delete(day)
+     await write
+    }catch(err){draft.set(day,v);redraw();alert(err.message)}
+    finally{commit.disabled=false}
+   },'primary')
+   cancel=btn(tools,'Batal',()=>{draft.delete(day);redraw()})
+   add(tools,'small',day)
+   if(draft.has(day))fields.hal.oninput()
+  }
   values.push([day,...cells])
-  if(day===d||(!focus&&x))focus=tr
+  if(day===(state.lastNg?.startsWith(month)?state.lastNg:d)||(!focus&&x))focus=tr
  }
  if(focus)wrap.scrollTop=Math.max(0,focus.offsetTop-head.offsetTop-wrap.clientHeight/2)
  const totalRow=['Total','','','','',pages,juz,khatam]
