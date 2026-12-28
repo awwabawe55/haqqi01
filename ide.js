@@ -269,13 +269,14 @@ export function render({el,msg,user,db,F,historyUI}){
    Object.assign(data,{ideaStage:stage.value,ideaRank:rank.value,ideaCategory:category.value.trim(),ideaDate:created.value||localDate(Date.now()),ideaNext:next.value.trim(),ideaDoneDate:c.doneDate})
   }
   if(ready)data.folder=folder.value
-  c.dirty=false;c.pending++;status.textContent='Menyimpan…'
+  c.local=false;c.dirty=false;c.pending++;status.textContent='Menyimpan…'
   const creating=!c.exists
   const write=c.exists?F.updateDoc(c.ref,data):F.setDoc(c.ref,{...data,pinned:selected==='pinned'})
   c.exists=true;remove.hidden=false
   write.then(()=>{
    if(current===c&&!c.dirty&&c.pending===1)status.textContent='Tersimpan'
   }).catch(()=>{
+   if(current!==c)alert('Catatan gagal disinkronkan. Periksa kembali isi catatan.')
    if(current===c){if(creating)c.exists=false;c.dirty=true;status.textContent='Gagal menyimpan. Salin teks Anda sebelum keluar.'}
   }).finally(()=>{c.pending--;historyUI?.paint();if(!closed&&current===c&&c.finish&&!c.pending&&!c.dirty&&!busy)close()})
  }
@@ -292,6 +293,7 @@ export function render({el,msg,user,db,F,historyUI}){
  }
  button(actions,'Selesai',()=>{
   flush()
+  if(current.pending&&F.hybrid&&!navigator.onLine&&!current.dirty){current.finish=true;status.textContent='Menunggu salinan lokal…';if(current.local)close();return}
   if(current.pending){current.finish=true;status.textContent='Menunggu sinkronisasi…';return}
   if(!current.dirty)close()
  },'ntPrimary')
@@ -322,6 +324,7 @@ export function render({el,msg,user,db,F,historyUI}){
  const guard=e=>{if(!current)return;e.preventDefault();e.stopImmediatePropagation()
   if(busy)return
   flush()
+  if(current.pending&&F.hybrid&&!navigator.onLine&&!current.dirty){current.finish=true;status.textContent='Menunggu salinan lokal…';if(current.local)close();return}
   if(current.pending){current.finish=true;status.textContent='Menunggu sinkronisasi…';return}
   if(!current.dirty||confirm('Tinggalkan perubahan yang belum tersimpan?'))close()
  }
@@ -352,6 +355,13 @@ export function render({el,msg,user,db,F,historyUI}){
  const stop=F.onSnapshot(notes,s=>{
   loading=false
   rows=s.docs.map(doc=>({...doc.data(),ref:doc.ref})).sort((a,b)=>Number(b.pinned)-Number(a.pinned)||b.updated-a.updated)
+  if(current&&F.hybrid&&!navigator.onLine&&current.pending&&!current.dirty){
+   const local=rows.find(r=>r.ref.path===current.ref.path)
+   if(local&&local.title===title.value.trim()&&local.body===body.value){
+    current.local=true;status.textContent='Di perangkat · menunggu internet'
+    if(current.finish)close()
+   }
+  }
   categories()
   if(!current)draw()
  },()=>msg('Catatan gagal dimuat. Periksa koneksi dan izin Firestore.'))

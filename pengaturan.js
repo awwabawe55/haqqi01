@@ -1,3 +1,4 @@
+import {offlinePanel} from './offline.js'
 import {arrange} from './menu.js'
 import {updatePanel} from './pembaruan.js'
 import {mount,add,btn,box} from './inti.js'
@@ -16,6 +17,7 @@ export function render(ctx){return mount(ctx,['preferensi'],({root,data,save})=>
  })
  function label(){local.textContent=document.documentElement.dataset.theme==='gelap'?'Gunakan tema terang':'Gunakan tema gelap'}
  label()
+ offlinePanel(box(root,'Akses offline'))
  updatePanel(box(root,'Pembaruan HAQQI'))
  const memory=box(root,'Cache sementara')
  add(memory,'p','HAQQI memakai memori tab dan cache file aplikasi untuk mempercepat perpindahan menu. Hapus hanya jika tampilan bermasalah. Data akan dimuat ulang dari Firebase.')
@@ -86,9 +88,9 @@ function editor(defaults,saved,save){
 }
 
 export async function clearSession(ctx,button){
- const blocked=()=>!ctx.active()||!navigator.onLine||document.querySelector('dialog[open]')||ctx.el('sync').textContent
+ const blocked=()=>globalThis.haqqiPending?.()||!ctx.active()||!navigator.onLine||document.querySelector('dialog[open]')||ctx.el('sync').textContent
  if(blocked())return alert('Pastikan internet tersambung dan sinkronisasi selesai.')
- if(!confirm('Hapus cache file aplikasi dan memori tab ini dan muat ulang HAQQI? Catatan di Firebase dan akun tetap tersimpan.'))return
+ if(!confirm('Hapus cache file aplikasi dan muat ulang? Salinan data Firestore tetap tersimpan. Tunggu file offline siap lagi sebelum memutus internet.'))return
  let timer
  button.disabled=true
  button.textContent='Memeriksa sinkronisasi…'

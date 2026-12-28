@@ -4,7 +4,7 @@ export function nasihat(el,user,F,db){
  field.value=status.textContent=''
  if(!user)return
  const col=F.collection(db,'users',user.uid,'preferensi')
- let active=true,dirty=false,busy=false,timer
+ let active=true,dirty=false,busy=false,timer,sequence=0
  function fit(){
   field.style.height='auto'
   field.style.height=field.scrollHeight+'px'
@@ -16,18 +16,19 @@ export function nasihat(el,user,F,db){
  },()=>{if(active){box.hidden=false;field.disabled=true;status.textContent='Nasihat gagal dimuat.'}})
  async function save(){
   clearTimeout(timer)
-  if(!active||busy||!dirty)return
+  if(!active||!dirty)return
+  const ticket=++sequence
   const value=field.value
   busy=true;dirty=false;status.textContent='Menyimpan…'
   try{
    await F.setDoc(F.doc(col,'utama'),{nasihat:value.trim()},{merge:true})
-   if(!active)return
+   if(!active||ticket!==sequence)return
    busy=false
    if(dirty)return save()
    status.textContent='Tersimpan'
    timer=setTimeout(()=>status.textContent='',1800)
   }catch{
-   if(active){busy=false;dirty=true;status.textContent='Belum tersimpan. Ketuk teks lalu ketuk di luar untuk mencoba lagi.'}
+   if(active&&ticket===sequence){busy=false;dirty=true;status.textContent='Belum tersimpan. Ketuk teks lalu ketuk di luar untuk mencoba lagi.'}
   }
  }
  field.oninput=()=>{

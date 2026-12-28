@@ -42,7 +42,7 @@ async function refresh(){
   if(!await check()||(!newer(latest)&&latest!==version))return
   if(banner.hidden&&document.getElementById('home').hidden===false)return
   if(document.getElementById('home').hidden&&!document.getElementById('updateStatus'))return
-  if(document.querySelector('dialog[open]')||document.getElementById('sync').textContent){
+  if(window.haqqiPending?.()||document.querySelector('dialog[open]')||document.getElementById('sync').textContent){
    alert('Selesaikan pengisian dan tunggu sinkronisasi selesai.');return
   }
   if(!confirm('Sudah selesai menyimpan perubahan? HAQQI akan mengambil ulang file aplikasi.'))return
@@ -68,7 +68,7 @@ export function updatePanel(box){
  box.append(tip)
 }
 function automatic(){
- if(!document.hidden&&Date.now()-checked>=3600000)check()
+ if(navigator.onLine&&!document.hidden&&Date.now()-checked>=3600000)check()
 }
 document.addEventListener('visibilitychange',automatic)
 window.addEventListener('pageshow',automatic)

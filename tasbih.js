@@ -59,6 +59,13 @@ export function render({el,msg,day,user,db,F,date,now,active}){
    const t=number(target.value.trim()||'0')
    if(!name.value.trim()||t===null)return alert('Periksa nama dan angka target.')
    const obj={nama:name.value.trim(),sub:sub.value.trim(),target:t}
+   if(F.hybrid&&!navigator.onLine){
+    const ref=doc?.ref||F.doc(collection)
+    const write=doc?F.updateDoc(ref,obj):F.setDoc(ref,{...obj,order:Date.now()})
+    write.catch(fail)
+    if(!doc)selected=ref.id
+    dialog.close();return
+   }
    save.disabled=true
    try{if(doc)await F.updateDoc(doc.ref,obj);else {const added=await F.addDoc(collection,{...obj,order:Date.now()});if(valid())choose(added.id)};dialog.close()}
    catch{fail();save.disabled=false}
@@ -67,6 +74,7 @@ export function render({el,msg,day,user,db,F,date,now,active}){
  }
  el('add').onclick=()=>edit()
  function setValue(doc,key,value,expected){
+  if(navigator.onLine===false)return alert('Mengubah angka secara manual memerlukan internet. Tombol tambah tetap bisa digunakan.')
   if(!valid()||value===null||value===expected)return
   const k=doc.id+'/'+key
   if(pending.has(k))return alert('Tunggu hitungan tersimpan dahulu.')

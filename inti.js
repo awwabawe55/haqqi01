@@ -22,7 +22,7 @@ let pending=0
 function syncing(delta){
  pending+=delta
  const label=document.getElementById('sync')
- if(label)label.textContent=pending?'Menyinkronkan '+pending+' perubahan… Jangan tutup tab.':''
+ if(label)label.textContent=pending&&!document.getElementById('hybrid')?'Menyinkronkan '+pending+' perubahan… Jangan tutup tab.':''
 }
 export function form(title,fields,submit,setup){
  const dlg=add(document.body,'dialog','','hdialog'),f=add(dlg,'form'),inputs={}

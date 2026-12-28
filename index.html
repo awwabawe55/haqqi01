@@ -8,13 +8,15 @@
 <link rel="apple-touch-icon" href="./icon-192.png">
 <link rel="icon" href="./icon-192.png">
 <title>HAQQI · Personal Life Management</title>
-<meta name="haqqi-version" content="5.26.0">
+<meta name="haqqi-version" content="5.27.0">
 <script>
 const release=document.querySelector('meta[name="haqqi-version"]').content
 if('serviceWorker' in navigator){
  window.addEventListener('load',async()=>{
   try{
    const reg=await navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'})
+   if(reg.waiting)reg.waiting.postMessage('activateHybrid')
+   if(localStorage.getItem('haqqi-hybrid-v1')==='1')return
    const prefix='haqqi-assets:'+reg.scope
    for(const key of await caches.keys()){
     if(!key.startsWith(prefix))continue
@@ -29,7 +31,7 @@ const refreshKey=url.searchParams.get('fresh')
 const suffix='?v='+release+(/^\d{13}$/.test(refreshKey)?'&fresh='+refreshKey:'')
 if(refreshKey){url.searchParams.delete('fresh');history.replaceState(null,'',url)}
 const imports={}
-for(const name of 'dashboard optimasi riwayat planner aturan buku kategori menu nasihat navigasi cepat firebase inti pembaruan tasbih ngaji ibadah keuangan hutang kegiatan checklist ide motor target jurnal agenda kalender pencapaian rekap pengaturan daftar ekspor'.split(' ')){
+for(const name of 'dashboard offline optimasi riwayat planner aturan buku kategori menu nasihat navigasi cepat firebase inti pembaruan tasbih ngaji ibadah keuangan hutang kegiatan checklist ide motor target jurnal agenda kalender pencapaian rekap pengaturan daftar ekspor'.split(' ')){
  const path='./'+name+'.js'
  for(const old of ['','?v=4','?v=4.4'])imports[path+old]=path+suffix
 }
@@ -165,6 +167,7 @@ main>#home:not([hidden]){display:flex;flex-direction:column;flex:1 0 auto}
 </style></head>
 <body>
 <main>
+<small id="hybrid" role="status" style="display:block;font-size:12px;line-height:1.4"></small>
 <small id="sync" role="status"></small>
 <header><div class="brand"><b>HAQQI</b><small>Personal Life Management</small></div>
 <div id="accountRow"><small id="accountLabel"></small><button id="login">Masuk dengan Google</button></div></header>
