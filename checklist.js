@@ -1,25 +1,80 @@
 import {annual} from './rekap.js'
-import {mount,add,btn,box,row,metrics,form,id,fmt} from './inti.js'
+import {mount,add,btn,box,row,metrics,form,id,fmt,week} from './inti.js'
 import {items,due,days} from './daftar.js'
 import {calendar,dates,months,download} from './planner.js'
 
 export function matrix(all,marks,m){
- const ds=dates(m)
+ const ds=Array.isArray(m)?m:dates(m)
  return all.map(x=>{
   const cells=ds.map(d=>marks.get(d)?.[x.id]===true?1:due(x,d)?0:null)
   return {x,cells,done:cells.filter(v=>v===1).length,left:cells.filter(v=>v===0).length}
  }).filter(r=>r.done+r.left)
 }
 export function sheet(all,marks,m){
- const ds=dates(m)
+ const ds=Array.isArray(m)?m:dates(m)
  return [['Aktivitas','Kelompok',...ds,'Selesai','Belum'],...matrix(all,marks,m).map(r=>[r.x.name,r.x.group,...r.cells.map(v=>v??''),r.done,r.left])]
 }
 export const render=ctx=>renderList(ctx,'checklist',[])
-export function renderList(ctx,k,defaults){return mount(ctx,[k,k+'Item',...(k==='ibadah'?['preferensi']:[])],({root,data,state,redraw,save,safe,yearData})=>{
+export function renderList(ctx,k,defaults){return mount(ctx,[k,k+'Item','preferensi'],({root,data,state,redraw,save,safe,yearData})=>{
  const d=state.date,m=d.slice(0,7),y=m.slice(0,4),today=ctx.date()
  const top=calendar(root,state,ctx,redraw,true)
  const worship=k==='ibadah',noun=worship?'Ibadah':'Kegiatan'
- const all=items(data,k,defaults),marks=new Map(data[k].map(x=>[x.id,x]))
+ const source=items(data,k,defaults),marks=new Map(data[k].map(x=>[x.id,x]))
+ let all=source,choices,originalNames
+ if(!worship){
+  const none='Tanpa kategori'
+  const norm=s=>s.trim().toLowerCase()
+  const legacy=s=>'lama:'+norm(s||'')
+  const catalog=new Map()
+  for(const name of ['Pribadi','Media','Kantin','Kesehatan',...data.checklistItem.map(x=>!x.categoryId||x.categoryId.startsWith('lama:')?x.group?.trim():'').filter(Boolean)]){
+   if(!catalog.has(legacy(name))&&norm(name)!==norm(none))catalog.set(legacy(name),name)
+  }
+  originalNames=new Map(catalog)
+  const stored=data.preferensi.find(x=>x.id==='utama')?.kategoriCeklist||{}
+  for(const [key,value] of Object.entries(stored)){
+   if(value.name)catalog.set(value.code,value.name)
+   else catalog.delete(value.code)
+  }
+  const change=(code,name)=>{
+   const slot=Object.keys(stored).find(key=>stored[key].code===code)||id()
+   return save('preferensi','utama',{kategoriCeklist:{[slot]:{code,name}}},true)
+  }
+  choices=[...catalog].map(([key,name])=>({key,name}))
+  choices.push({key:'none',name:none})
+  if(!choices.some(c=>c.key===state.category))state.category=''
+  const bar=row(root),select=add(bar,'select')
+  select.setAttribute('aria-label','Filter kategori')
+  select.style.cssText='max-width:100%;min-width:0;flex:1;width:0'
+  for(const c of [{key:'',name:'Semua kategori'},...choices])add(select,'option',c.name).value=c.key
+  select.value=state.category
+  select.onchange=()=>{state.category=select.value;state.vertical=0;redraw()}
+  const panel=add(root,'details','','hbox')
+  add(panel,'summary','Kelola kategori')
+  panel.open=!!state.manageCategories
+  panel.ontoggle=()=>{if(panel.isConnected)state.manageCategories=panel.open}
+  function category(code,name=''){
+   form(name?'Edit kategori':'Tambah kategori',[['name','Nama kategori','text',name]],v=>{
+    if(choices.some(c=>c.key!==code&&norm(c.name)===norm(v.name)))throw Error('Nama kategori sudah digunakan.')
+    return change(code,v.name)
+   })
+  }
+  btn(bar,'＋ Kategori',()=>category(id()))
+  for(const [code,name] of catalog){
+   const r=row(panel)
+   add(r,'span',name).style.cssText='flex:1;overflow-wrap:anywhere'
+   btn(r,'Edit',()=>category(code,name))
+   btn(r,'Hapus',()=>{
+    if(confirm('Hapus kategori “'+name+'”? Kegiatan pindah ke Tanpa kategori. Riwayat centang tetap tersimpan.'))safe(()=>change(code,''))
+   },'danger')
+  }
+  const buckets=new Map(choices.map(c=>[c.key,[]]))
+  for(const x of source){
+   const code=x.categoryId||legacy(x.group)
+   const categoryId=catalog.has(code)?code:'none'
+   buckets.get(categoryId).push({...x,categoryId,group:catalog.get(categoryId)||none})
+  }
+  all=state.category?buckets.get(state.category):[...buckets.values()].flat()
+ }
  if(worship&&all.length){
   const ids=data.preferensi.find(p=>p.id==='utama')?.urutanIbadah
   const rank=new Map((Array.isArray(ids)?ids:[]).map((id,i)=>[id,i]))
@@ -32,19 +87,19 @@ export function renderList(ctx,k,defaults){return mount(ctx,[k,k+'Item',...(k===
   all.splice(0,all.length,...Array.from(groups.values()).flat())
   btn(top,'Atur urutan',()=>arrange(groups,save))
  }
- const ds=dates(m),rows=matrix(all,marks,m)
+ const multi=state.monthly||state.weekly,ds=state.weekly?week(d):dates(m),rows=matrix(all,marks,ds)
  function edit(x={}){
   form((x.id?'Edit ':'Tambah ')+noun.toLowerCase(),[
-   ['name',noun,'text',x.name||''],['group','Kelompok','text',x.group||(worship?'Amalan lain':'Pribadi')],
+   ['name',noun,'text',x.name||''],worship?['group','Kelompok','text',x.group||'Amalan lain']:['categoryId','Kategori',choices,x.categoryId||state.category||choices[0].key],
    ['repeat','Jadwal',['Harian','Sekali','Senin dan Kamis',...days],x.repeat||'Harian'],
    ['start','Tanggal mulai','date',x.start||(state.monthly?ds[0]:d)],
-   ...(worship?[]:[['order','Urutan','number',x.order??all.length+1,0]])
-  ],v=>save(k+'Item',x.id||id(),{order:x.order??Math.max(0,...all.map(a=>a.order||0))+1,...v,end:x.end||''}))
+   ...(worship?[]:[['order','Urutan','number',x.order??source.length+1,0]])
+  ],v=>save(k+'Item',x.id||id(),{order:x.order??Math.max(0,...source.map(a=>a.order||0))+1,...v,...(originalNames?.has(v.categoryId)?{group:originalNames.get(v.categoryId)}:{}),end:x.end||''}))
  }
  btn(top,'＋ '+noun,()=>edit(),'primary')
- const active=state.monthly?rows:rows.filter(r=>r.cells[+d.slice(-2)-1]!==null)
- const done=active.reduce((n,r)=>n+(state.monthly?r.done:r.cells[+d.slice(-2)-1]),0)
- const left=state.monthly?rows.reduce((n,r)=>n+r.left,0):active.length-done
+ const active=multi?rows:rows.filter(r=>r.cells[+d.slice(-2)-1]!==null)
+ const done=active.reduce((n,r)=>n+(multi?r.done:r.cells[+d.slice(-2)-1]),0)
+ const left=multi?rows.reduce((n,r)=>n+r.left,0):active.length-done
  metrics(root,[['Selesai',done],['Belum',left],['Progres',done+left?Math.round(done*100/(done+left))+'%':'—']])
  add(root,'style','#list label input.hqTick[type=checkbox]{box-sizing:border-box;width:14px!important;height:14px!important;min-width:14px!important;min-height:14px!important;padding:0;margin:0;flex:none;accent-color:#087353}#list label.hqDayTick{display:flex;align-items:center;gap:8px;min-height:36px;cursor:pointer}')
  const labels=new Map(ds.map(day=>[day,fmt(day)]))
@@ -60,8 +115,8 @@ export function renderList(ctx,k,defaults){return mount(ctx,[k,k+'Item',...(k===
  }
  let wrap
  if(!active.length)add(root,'p','Belum ada jadwal. Pilih ＋ '+noun+'.')
- if(state.monthly&&rows.length){
-  add(root,'p','Geser tabel untuk melihat tanggal lain. Kolom Belum mencakup semua jadwal bulan ini, termasuk hari mendatang.')
+ if(multi&&rows.length){
+  add(root,'p','Geser tabel untuk melihat tanggal lain. Kolom Belum mencakup semua jadwal periode ini, termasuk hari mendatang.')
   add(root,'style',`
   #list .checkMonth{background:white;border-radius:12px;margin:10px 0;max-height:58dvh}
   #list .checkMonth table{border-collapse:separate;border-spacing:0}
@@ -84,20 +139,20 @@ export function renderList(ctx,k,defaults){return mount(ctx,[k,k+'Item',...(k===
   add(head,'th','Selesai');add(head,'th','Belum')
   const sets=new Map()
   for(const entry of rows){
-   const group=worship?entry.x.group:''
+   const group=entry.x.group
    if(!sets.has(group))sets.set(group,[])
    sets.get(group).push(entry)
   }
   for(const [group,entries] of sets){
-   if(worship){
+   if(worship||!state.category){
     const section=add(t,'tr'),first=add(section,'td')
     first.style.cssText='vertical-align:middle;background:#08634f;color:white;padding:0'
-    const plus=btn(first,'',()=>edit({group}))
+    const plus=btn(first,'',()=>edit(worship?{group}:{categoryId:entries[0].x.categoryId}))
     plus.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:4px;width:100%;box-sizing:border-box;min-height:32px;padding:0 7px;margin:0;color:white;font-weight:700;border-radius:0'
     const title=add(plus,'span',group)
     title.style.cssText='min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px'
     add(plus,'span','+').style.cssText='flex:none;font:18px/1 sans-serif'
-    plus.title='Tambah ibadah · '+group
+    plus.title='Tambah '+noun.toLowerCase()+' · '+group
     plus.setAttribute('aria-label',plus.title)
     const filler=add(section,'td');filler.colSpan=ds.length+2;filler.style.background='#dff1e8'
    }
@@ -114,9 +169,9 @@ export function renderList(ctx,k,defaults){return mount(ctx,[k,k+'Item',...(k===
   }
   }
   wrap.scrollTop=state.vertical||0
-  wrap.scrollLeft=state.scroll??(today.startsWith(m)?Math.max(0,(+today.slice(-2)-3)*42):0)
+  wrap.scrollLeft=state.scroll??(!state.weekly&&today.startsWith(m)?Math.max(0,(+today.slice(-2)-3)*42):0)
   wrap.onscroll=()=>{if(wrap.isConnected){state.scroll=wrap.scrollLeft;state.vertical=wrap.scrollTop}}
- }else if(!state.monthly){
+ }else if(!multi){
   for(const group of new Set(active.map(r=>r.x.group))){
    const b=box(root,group)
    if(worship)btn(b,'＋ Ibadah',()=>edit({group}))
@@ -130,18 +185,18 @@ export function renderList(ctx,k,defaults){return mount(ctx,[k,k+'Item',...(k===
  }
  function drop(x){
   if(confirm('Hapus “'+x.name+'” ('+x.group+') dari daftar dan rekap? Bisa dipulihkan di Kelola jadwal → Terhapus.')){
-   const {id:key,...fields}=x
+   const {id:key,...fields}=source.find(a=>a.id===x.id)
    safe(()=>save(k+'Item',key,{...fields,deleted:true},true))
   }
  }
  const admin=add(root,'details','','hbox')
  add(admin,'summary','Kelola jadwal')
  for(const x of all){
-  const r=row(admin);add(r,'span',(worship?x.group+' · ':'')+x.name+' · '+x.repeat+(x.end?' · Nonaktif':''))
+  const r=row(admin);add(r,'span',x.group+' · '+x.name+' · '+x.repeat+(x.end?' · Nonaktif':''))
   btn(r,'Edit',()=>edit(x))
   const stop=state.monthly&&today.startsWith(m)?today:d
   btn(r,'Hapus',()=>drop(x),'danger')
-  btn(r,x.end?'Aktifkan':'Hentikan',()=>{if(confirm(x.end?'Aktifkan kembali jadwal ini?':'Hentikan mulai '+fmt(stop)+'? Centang lama tetap tersimpan.'))safe(()=>save(k+'Item',x.id,{...x,end:x.end?'':stop},true))})
+  btn(r,x.end?'Aktifkan':'Hentikan',()=>{if(confirm(x.end?'Aktifkan kembali jadwal ini?':'Hentikan mulai '+fmt(stop)+'? Centang lama tetap tersimpan.'))safe(()=>save(k+'Item',x.id,{...source.find(a=>a.id===x.id),end:x.end?'':stop},true))})
  }
  admin.open=!!state.admin
  admin.ontoggle=()=>{if(admin.isConnected)state.admin=admin.open}
@@ -161,7 +216,8 @@ export function renderList(ctx,k,defaults){return mount(ctx,[k,k+'Item',...(k===
   return [done+left,done,left]
  })
  const out=row(root)
- btn(out,'Excel '+m,()=>download({Ceklist:sheet(all,marks,m)},'Ceklist-'+noun+'-'+m))
+ const tag=state.weekly?ds[0]+'_'+ds[6]:m
+ btn(out,'Excel '+tag,()=>download({Ceklist:sheet(all,marks,ds)},'Ceklist-'+noun+'-'+tag))
  const annualButton=btn(out,'Excel '+y,async()=>{
   annualButton.disabled=true
   try{

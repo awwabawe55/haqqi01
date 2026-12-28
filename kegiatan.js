@@ -1,5 +1,5 @@
 import {annual} from './rekap.js'
-import {mount,add,btn,box,row,metrics,fmt,form,id,sum} from './inti.js'
+import {mount,add,btn,box,row,metrics,fmt,form,id,sum,week} from './inti.js'
 import {calendar,months,download,taskHeaders,taskRow} from './planner.js'
 export function minutes(start,end){
  if(!start||!end)return 0
@@ -15,7 +15,8 @@ export function yearSheets(rows,year){
 export function render(ctx){return mount(ctx,['kegiatan'],({root,data,state,redraw,save,del,safe,yearData})=>{
  const d=state.date,m=d.slice(0,7),y=m.slice(0,4),today=ctx.date()
  const top=calendar(root,state,ctx,redraw)
- const rows=data.kegiatan.filter(x=>state.monthly?x.date.startsWith(m):x.date===d).sort(order)
+ const span=state.weekly?week(d):null
+ const rows=data.kegiatan.filter(x=>span?span.includes(x.date):state.monthly?x.date.startsWith(m):x.date===d).sort(order)
  function edit(x={}){
   form(x.id?'Edit aktivitas':'Tambah aktivitas',[
    ['date','Tanggal rencana','date',x.date||(state.monthly&&today.startsWith(m)?today:d)],
@@ -29,7 +30,7 @@ export function render(ctx){return mount(ctx,['kegiatan'],({root,data,state,redr
    v.created=x.created||Date.now()
    state.date=v.date;state.filter='Semua';state.cat=''
    const write=save('kegiatan',x.id||id(),v,true)
-   if(!v.date.startsWith(m))redraw()
+   if(!v.date.startsWith(m)||span&&!span.includes(v.date))redraw()
    return write
   },({category})=>{
    const list=add(category.parentElement,'datalist');list.id='saranAktivitas'
@@ -83,7 +84,7 @@ export function render(ctx){return mount(ctx,['kegiatan'],({root,data,state,redr
    add(b,'b',x.name)
    btn(r,'Edit',()=>edit(x));del(r,'kegiatan',x.id)
   const time=x.start&&x.end?x.start+' – '+x.end+(x.end<x.start?' (+1 hari)':'')+' · '+duration(x.minutes||0):x.start?'Mulai '+x.start:x.end?'Selesai '+x.end:''
-  add(b,'small',[state.monthly&&fmt(x.date),x.priority&&'Prioritas '+x.priority,x.status||'Belum selesai',time].filter(Boolean).join(' · '))
+  add(b,'small',[(state.monthly||state.weekly)&&fmt(x.date),x.priority&&'Prioritas '+x.priority,x.status||'Belum selesai',time].filter(Boolean).join(' · '))
   if(x.note)add(b,'p',x.note).style.whiteSpace='pre-wrap'
  }
  }
@@ -92,7 +93,8 @@ export function render(ctx){return mount(ctx,['kegiatan'],({root,data,state,redr
   return [selected.length,done,selected.length-done,sum(selected,x=>Number(x.minutes)||0)]
  })
  const out=row(root)
- btn(out,'Excel '+m,()=>download({Aktivitas:[taskHeaders,...data.kegiatan.filter(x=>x.date.startsWith(m)).sort(order).map(taskRow)]},'Kegiatan-'+m))
+ const tag=span?span[0]+'_'+span[6]:m
+ btn(out,'Excel '+tag,()=>download({Aktivitas:[taskHeaders,...(span?rows:data.kegiatan.filter(x=>x.date.startsWith(m)).sort(order)).map(taskRow)]},'Kegiatan-'+tag))
  const annualButton=btn(out,'Excel '+y,async()=>{
   annualButton.disabled=true
   try{

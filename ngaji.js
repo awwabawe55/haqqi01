@@ -1,4 +1,4 @@
-import {dates,months} from './planner.js'
+import {periods,dates,months} from './planner.js'
 import {mount,add,btn,box,row,metrics,pick,fmt,form,table,csv,sum} from './inti.js'
 // Halaman pertama tiap juz, diikuti batas akhir eksklusif.
 const starts=[1,22,42,62,82,102,121,142,162,182,201,222,242,262,282,302,322,342,362,382,402,422,442,462,482,502,522,542,562,582,605]
@@ -74,10 +74,11 @@ export function render(ctx){const back=ctx.el('back')
  }
  btn(a,cur?'Perbarui bacaan':'＋ Catat bacaan',()=>edit(d,cur),'primary')
  if(cur)del(a,'ngaji',d,'Hapus posisi ini dan hitung ulang selisih?')
- const month=state.recap||d.slice(0,7),list=all.filter(x=>x.id.startsWith(month))
- const year=month.slice(0,4)
- const summary=box(root,'Rekap '+months[+month.slice(5)-1]+' '+year)
- pick(summary,'month',month,v=>{state.recap=v;redraw()},ctx.date().slice(0,7)).min=base.date.slice(0,7)
+ const summary=box(root,'Rekap')
+ const period=state.recap??={date:d,mode:state.ngMode||'Bulanan'}
+ const span=periods(summary,period,ctx,()=>{state.ngMode=period.mode;redraw()},undefined,'Bulanan',ctx.date())
+ const month=period.date.slice(0,7),year=month.slice(0,4)
+ const list=all.filter(x=>x.id>=span[0]&&x.id<=span.at(-1))
  const [count,pages,juz,khatam]=totals(list)
  add(summary,'h3',pages+' halaman · '+display(juz)+' juz · '+khatam+' khatam')
  add(summary,'small',count+' hari tercatat · '+sum(all,x=>x.khatam)+' khatam seluruhnya')
@@ -104,7 +105,7 @@ export function render(ctx){const back=ctx.el('back')
  h.forEach(v=>add(head,'th',v))
  const today=ctx.date()
  let focus
- for(const day of dates(month)){
+ for(const day of span){
   const x=lookup.get(day),tr=add(t,'tr','',day===today?'ngDay':'')
   const label=fmt(day)
   const dateCell=add(tr,'td')
@@ -165,11 +166,11 @@ export function render(ctx){const back=ctx.el('back')
    if(draft.has(day))fields.hal.oninput()
   }
   values.push([day,...cells])
-  if(day===(state.lastNg?.startsWith(month)?state.lastNg:d)||(!focus&&x))focus=tr
+  if(day===(span.includes(state.lastNg)?state.lastNg:period.date)||(!focus&&x))focus=tr
  }
  if(focus)wrap.scrollTop=Math.max(0,focus.offsetTop-head.offsetTop-wrap.clientHeight/2)
  const totalRow=['Total','','','','',pages,juz,khatam]
- csv(summary,'Ngaji-'+month,[h,...values,totalRow])
+ csv(summary,'Ngaji-'+(period.monthly?month:span[0]+'_'+span.at(-1)),[h,...values,totalRow])
  const annual=add(root,'details','','hbox')
  add(annual,'summary','Rekap tahunan · '+year)
  const heads=['Bulan','Hari tercatat','Halaman','Jumlah juz','Khatam']

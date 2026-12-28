@@ -104,12 +104,21 @@ export function mount(ctx,keys,draw){
  const monthly=['kegiatan','ibadah','checklist'].find(k=>keys.includes(k))
  function range(k,prefix){
   const field=k==='kegiatan'?'date':F.documentId()
+  if(prefix.includes('|')){
+   const [lo,hi]=prefix.split('|')
+   return F.query(col(k),F.where(field,'>=',lo),F.where(field,'<=',hi))
+  }
   return F.query(col(k),F.where(field,'>=',prefix+(prefix.length===4?'-01-01':'-01')),F.where(field,'<=',prefix+(prefix.length===4?'-12-31':'-'+new Date(Date.UTC(+prefix.slice(0,4),+prefix.slice(5),0)).getUTCDate())))
  }
  function period(k){
   if(!F.query)return ''
   if(k==='jurnal')return state.date.slice(0,4)
   if(k!==monthly)return ''
+  if(state.mode==='Mingguan'){
+   const ds=week(state.date),y=state.date.slice(0,4)
+   if(!state.yearOpen)return ds[0]+'|'+ds[6]
+   return [ds[0],y+'-01-01'].sort()[0]+'|'+[ds[6],y+'-12-31'].sort()[1]
+  }
   return state.date.slice(0,state.yearOpen?4:7)
  }
  const unpack=s=>s.docs.map(d=>({...d.data(),id:d.id}))
@@ -158,4 +167,10 @@ export function mount(ctx,keys,draw){
  const reset=()=>{state.date=date();state.month=state.date.slice(0,7);state.year=state.date.slice(0,4);redraw()}
  window.addEventListener('haqqiday',reset)
  return ()=>{subscriptions.forEach(s=>s.stop());subscriptions.clear();window.removeEventListener('haqqiday',reset);document.querySelector('.hdialog')?.close()}
+}
+
+export function week(d){
+ const t=new Date(d+'T00:00Z')
+ const start=t.getTime()-((t.getUTCDay()+6)%7)*86400000
+ return Array.from({length:7},(_,i)=>new Date(start+i*86400000).toISOString().slice(0,10))
 }

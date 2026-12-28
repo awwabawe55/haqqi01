@@ -1,3 +1,4 @@
+import {periods} from './planner.js'
 // HAQQI Tasbih 3.1 — existing documents: users/{uid}/tasbih/{id}
 const pad=n=>String(n).padStart(2,'0')
 function element(parent,tag,text='',cls=''){
@@ -31,6 +32,7 @@ export function setup({el}){el('add').onclick=null}
 export function render({el,msg,day,user,db,F,date,now,active}){
  const root=el('list'),collection=F.collection(db,'users',user.uid,'tasbih')
  let d=date(),month=d.slice(0,7),year=d.slice(0,4),selected='',drawer='',loaded=false,error=''
+ const rec={date:d,mode:'Bulanan'}
  const pref='haqqi.tasbih.'+user.uid
  try{selected=localStorage.getItem(pref)||''}catch{}
  function choose(id){selected=id;try{localStorage.setItem(pref,id)}catch{}drawer='';view='day';paint()}
@@ -75,16 +77,16 @@ export function render({el,msg,day,user,db,F,date,now,active}){
    tx.update(doc.ref,{[key]:value,changedAt:Date.now()})
   }).then(()=>history.set(k,[value,expected])).catch(fail).finally(()=>pending.delete(k))
  }
- function report(){
-  const annual=view==='year',prefix=annual?year:month
+ function report(span){
+  const annual=view==='year',prefix=annual?year:rec.monthly?month:span.length===1?span[0]:span[0]+'_'+span[6]
   const wrap=element(root,'div','','hqscroll'),table=element(wrap,'table','','hqt')
   const head=element(table,'tr')
   for(const label of [annual?'Bulan':'Tgl',...docs.map(x=>x.data().nama)])element(head,'th',label)
   const rows=[[annual?'Bulan':'Tanggal',...docs.map(x=>x.data().nama)]]
-  const limit=annual?12:new Date(+year,+month.slice(5),0).getDate()
+  const limit=annual?12:span.length
   for(let i=1;i<=limit;i++){
-   const key=prefix+'-'+pad(i)
-   const tr=element(table,'tr');element(tr,'td',pad(i))
+   const key=annual?prefix+'-'+pad(i):span[i-1]
+   const tr=element(table,'tr');element(tr,'td',annual||rec.monthly?pad(i):key.slice(5).split('-').reverse().join('/'))
    const cells=[key]
    for(const doc of docs){
     const v=doc.data(),n=annual?period(v,key):v[key]||0
@@ -95,7 +97,7 @@ export function render({el,msg,day,user,db,F,date,now,active}){
    }
    rows.push(cells)
   }
-  const total=['Total',...docs.map(x=>period(x.data(),prefix))];rows.push(total)
+  const total=['Total',...docs.map(x=>{const v=x.data();return annual?period(v,prefix):span.reduce((n,key)=>n+(v[key]||0),0)})];rows.push(total)
   const end=element(table,'tr');total.forEach(v=>element(end,'td',v))
   const saveExcel=button(root,'Unduh Excel (.xlsx) · '+prefix,async()=>{
    saveExcel.disabled=true
@@ -159,10 +161,10 @@ export function render({el,msg,day,user,db,F,date,now,active}){
   if(view!=='day'){
    const bar=element(root,'div','','hqbar')
    button(bar,'← Penghitung',()=>choose(selected))
-   const picker=element(bar,'input');picker.type='month';picker.max=date().slice(0,7);picker.value=month
-   picker.onchange=()=>{if(picker.value&&picker.validity.valid){month=picker.value;year=month.slice(0,4);paint()}}
-   button(bar,view==='year'?'Bulanan':'Tahunan',()=>{view=view==='year'?'month':'year';paint()})
-   report();return
+   const span=periods(root,rec,{date},paint,['Harian','Mingguan','Bulanan','Tahunan'],'Bulanan',date())
+   view=rec.mode==='Tahunan'?'year':'month'
+   month=rec.date.slice(0,7);year=month.slice(0,4)
+   report(span);return
   }
   let doc=docs.find(x=>x.id===selected)||docs[0],v=doc.data(),n=v[d]||0,key=d
   selected=doc.id
@@ -211,7 +213,7 @@ export function render({el,msg,day,user,db,F,date,now,active}){
   }else{
    button(side,'Edit angka',()=>{drawer='';paint();setValue(doc,key,queryNumber(v.nama+' · '+key,n),n)})
    button(side,'Urungkan',()=>{drawer='';paint();const h=history.get(doc.id+'/'+key);if(h&&h[0]===n)setValue(doc,key,h[1],n);else alert('Belum ada perubahan yang bisa diurungkan.')})
-   button(side,'Rekap bulanan',()=>{drawer='';month=d.slice(0,7);year=month.slice(0,4);view='month';paint()})
+   button(side,'Rekap',()=>{drawer='';rec.date=d;rec.mode='Bulanan';view='month';paint()})
    const i=docs.indexOf(doc)
    if(i>0)button(side,'Naik satu urutan',()=>{const items=[...docs];items.splice(i,1);items.splice(i-1,0,doc);const b=F.writeBatch(db);items.forEach((x,j)=>b.update(x.ref,{order:j}));drawer='';b.commit().catch(fail)})
    button(side,'Hapus dzikir',()=>{if(confirm('Hapus '+v.nama+' dan seluruh riwayatnya?')){drawer='';F.deleteDoc(doc.ref).catch(fail)}})

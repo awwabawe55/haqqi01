@@ -1,3 +1,4 @@
+import {periods} from './planner.js'
 import {mount,add,btn,row,box,form,id,fmt,excel} from './inti.js'
 const repeats=['Sekali','Mingguan','Bulanan','Tahunan']
 const day=d=>Date.parse(d+'T00:00Z')/86400000
@@ -28,14 +29,25 @@ export function editor(save,date,x={}){
 }
 export function render(ctx){
  return mount(ctx,['agenda'],({root,data,state,redraw,save,del})=>{
+  const span=periods(root,state,ctx,redraw,['Semua','Mingguan','Bulanan'])
   const today=ctx.date(),top=row(root)
-  btn(top,'＋ Agenda',()=>editor(save,today),'primary')
+  btn(top,'＋ Agenda',()=>editor(save,span&&!span.includes(today)?state.date:today),'primary')
   const groups=[[],[]]
   for(const x of data.agenda){
+   if(span){
+    let show=next(x,span[0])
+    while(show&&show<=span.at(-1)){
+     groups[0].push({...x,show})
+     if(show===span.at(-1))break
+     show=next(x,span[span.indexOf(show)+1])
+    }
+    continue
+   }
    const date=next(x,today)
    groups[date?0:1].push({...x,show:date||x.date})
   }
-  groups.forEach((g,i)=>btn(top,['Mendatang','Lewat'][i]+' · '+g.length,()=>{state.past=i;redraw()},(state.past||0)===i?'primary':''))
+  if(span)state.past=0
+  else groups.forEach((g,i)=>btn(top,['Mendatang','Lewat'][i]+' · '+g.length,()=>{state.past=i;redraw()},(state.past||0)===i?'primary':''))
   const list=groups[state.past||0].sort((a,b)=>(a.show+a.time).localeCompare(b.show+b.time)*(state.past?-1:1))
   if(!list.length)add(root,'p','Belum ada agenda di sini.')
   add(root,'style',`
@@ -62,6 +74,7 @@ export function render(ctx){
    btn(actions,'Edit',()=>editor(save,today,x))
    del(actions,'agenda',x.id,x.repeat==='Sekali'?'Hapus agenda ini?':'Hapus seluruh rangkaian agenda ini?')
   }
-  if(data.agenda.length)excel(root,'Agenda',[['Agenda','Mulai','Jam','Kategori','Ulangi','Berikutnya','Catatan'],...data.agenda.map(x=>[x.name,x.date,x.time,x.category,x.repeat,next(x,today)||'',x.note])])
+  if(span&&list.length)excel(root,"Agenda-"+span[0],[["Agenda","Tanggal","Jam","Kategori","Ulangi","Catatan"],...list.map(x=>[x.name,x.show,x.time,x.category,x.repeat,x.note])])
+  else if(!span&&data.agenda.length)excel(root,'Agenda',[['Agenda','Mulai','Jam','Kategori','Ulangi','Berikutnya','Catatan'],...data.agenda.map(x=>[x.name,x.date,x.time,x.category,x.repeat,next(x,today)||'',x.note])])
  })
 }

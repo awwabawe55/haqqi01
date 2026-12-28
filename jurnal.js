@@ -1,3 +1,4 @@
+import {periods} from './planner.js'
 import {mount,add,row,box,btn,form,id,pick,fmt,excel} from './inti.js'
 const initial=[
  'Perasaan hari ini',
@@ -20,11 +21,23 @@ export function render(ctx){
     #list .jrNote .jrLabel,.hdialog .jrPersonal .jrLabel{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:600}
     #list .jrNote .jrLabel::before,.hdialog .jrPersonal .jrLabel::before{content:"";width:16px;height:16px;flex:none;background:currentColor;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='black' stroke-width='2' stroke-linejoin='round' d='M4 16L17 3L21 7L8 20L3 21ZM14 6L18 10M12 21H22'/%3E%3C/svg%3E") center/contain no-repeat}
    `)
+  const span=periods(root,state,ctx,redraw,['Harian','Bulanan'],'Harian',ctx.date())
   const d=state.date,entry=data.jurnal.find(x=>x.id===d)
   const go=v=>{state.date=v;redraw()}
   const top=row(root)
-  pick(top,'date',d,go,ctx.date())
-  btn(top,'Hari ini',()=>go(ctx.date()))
+  if(state.monthly){
+   const entries=data.jurnal.filter(x=>span.includes(x.id)).sort((a,b)=>b.id.localeCompare(a.id))
+   const panel=box(root,'Jurnal · '+entries.length+' hari')
+   if(!entries.length)add(panel,'p','Belum ada jurnal bulan ini.')
+   for(const x of entries){
+    const r=row(panel)
+    btn(r,fmt(x.id),()=>{state.mode='Harian';go(x.id)})
+    add(r,'span',(x.note||x.answers.find(a=>a.answer)?.answer||'').slice(0,100)).style.overflowWrap='anywhere'
+   }
+   add(panel,'small','Pilih tanggal untuk membuka jurnal harian.')
+   pick(panel,'date','',v=>{state.mode='Harian';go(v)},span.at(-1)<ctx.date()?span.at(-1):ctx.date()).min=span[0]
+   return
+  }
   btn(top,entry?'Edit jurnal':'＋ Isi jurnal',()=>{
    const prompts=entry?.answers??questions
    const fields=prompts.map((q,i)=>['q'+i,'?'+q.name,'textarea',q.answer||''])

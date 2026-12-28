@@ -1,4 +1,5 @@
 import {annual} from './rekap.js'
+import {periods} from './planner.js'
 import {mount,add,btn,box,row,metrics,form,fmt,id} from './inti.js'
 const kinds=['Servis berkala','Oli mesin','Oli gardan']
 const reading='Kilometer saja'
@@ -106,7 +107,10 @@ export function render(ctx){
  yr.onchange=()=>{state.motorYear=yr.value;state.yearOpen=true;redraw()}
  annual(root,state,state.motorYear,'Motor',kinds,prefix=>kinds.map(kind=>logs.filter(x=>x.kind===kind&&x.date.startsWith(prefix)).length))
  const hist=box(root,'Riwayat · '+bike.name)
- const entries=logs.map((x,i)=>[x.date,x.kind,x.km,i?x.km-logs[i-1].km:'',x.note])
+ const span=periods(hist,state,ctx,redraw,['Semua','Bulanan'])
+ const shown=logs.filter(x=>!span||span.includes(x.date))
+ if(!shown.length)add(hist,'p','Belum ada catatan bulan ini.')
+ const entries=logs.map((x,i)=>[x.date,x.kind,x.km,i?x.km-logs[i-1].km:'',x.note]).filter(x=>!span||span.includes(x[0]))
  btn(hist,'Unduh Excel (.xlsx)',async()=>{
   try{
    const {download}=await import('./ekspor.js?v=4')
@@ -114,7 +118,7 @@ export function render(ctx){
     'Riwayat':[['Tanggal','Jenis','Odometer (km)','Selisih (km)','Catatan'],...entries]},'Motor-'+bike.name.replace(/[^a-zA-Z0-9-]/g,'_'))
   }catch(e){alert('Ekspor gagal. '+e.message)}
  })
- for(const x of logs.slice().reverse()){
+ for(const x of shown.slice().reverse()){
   const r=row(hist);add(r,'span',fmt(x.date)+' · '+x.kind+' · '+km(x.km))
   btn(r,'Edit',()=>record(x.kind,x));del(r,'motorLog',x.id,'Hapus catatan ini dan hitung ulang jadwal?')
   if(x.note)add(hist,'p',x.note)
