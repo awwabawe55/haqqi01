@@ -189,6 +189,51 @@ function completion(data,k){
  return rows
 }
 
+function explain(inputs,k,p){
+ const [mid,full]=tierKeys(k)
+ const host=inputs.adjust.parentElement
+ add(host,'small','Jika +10 diganti +20, bonus manual menjadi 20 XP. Isi 0 untuk menghapusnya.')
+ const sample=add(host,'small')
+ host.after?.(sample)
+ sample.style.cssText='display:block;white-space:pre-line;line-height:1.55;padding:10px;margin-top:8px;border-left:3px solid #439c79;background:#489e7710;font-size:13px'
+ const value=key=>Number(inputs[key].value)
+ function update(){
+  const lines=[]
+  if(inputs.min){
+   const pct=value('min')
+   if(!Number.isInteger(pct)||pct<1||pct>99){sample.textContent='Pilih persentase dari 1 sampai 99.';return}
+   inputs[mid].parentElement.firstChild.nodeValue='XP jika mencapai '+pct+'% tetapi belum 100%'
+   const [n,unit]=k==='tasbih'?[100,'kali dzikir']:k==='ngaji'?[p.target||20,'halaman']:k==='kegiatan'?[10,'tugas']:[10,'centang']
+   const low=Math.ceil(n*pct/100)
+   const range=(a,b)=>a===b?String(a):a+'–'+b
+   lines.push('Contoh untuk target '+n+' '+unit)
+   if(low>1)lines.push(range(1,low-1)+' '+unit+' → 0 XP')
+   if(low<n)lines.push(range(low,n-1)+' '+unit+' → '+signed(value(mid))+' XP')
+   lines.push(n+' '+unit+(k==='ngaji'||k==='tasbih'?' atau lebih':'')+' → '+signed(value(full))+' XP')
+   if(k==='tasbih')lines.push('Jika ada beberapa dzikir, hanya persentase tertinggi yang dihitung.')
+   if(k==='ngaji')lines.push('Tidak perlu khatam untuk mendapat XP harian. Khatam memberi tambahan '+value('khatam')+' XP.')
+   if(['ibadah','checklist','kegiatan'].includes(k))lines.push('Hari tanpa jadwal atau tugas bebas potongan.')
+  }else if(k==='target'){
+   let total=0
+   lines.push('Total XP untuk satu target')
+   for(let i=0;i<4;i++){
+    total+=value(i===3?'target':'target'+(i+1))
+    lines.push((i===3?100:value('stage'+i))+'% selesai → '+total+' XP')
+   }
+   lines.push('Setiap tahap dihitung sekali.')
+  }else if(k==='jurnal')lines.push('Satu kolom atau semua kolom terisi → '+signed(value(k))+' XP per hari. Catatan pribadi saja juga cukup.')
+  else if(k==='note')lines.push('Mencatat dua ide dan menyelesaikan satu ide pada hari yang sama → '+signed(value(k)+value('noteDone'))+' XP.')
+  else if(k==='bonus')lines.push('Jika mendapat XP selama 7 hari berturut-turut, total bonus hari ke-3 dan ke-7 adalah '+(value('b3')+value('b7'))+' XP.')
+  const cut=value('cut')
+  lines.push(!cut?'Tidak ada potongan otomatis.':k==='target'?'Potongan '+cut+' XP per target yang terlambat dan belum selesai.':k==='bonus'?'Bonus berkurang hingga '+cut+' XP sekali saat rangkaian hari terputus.':'Hari kosong → potongan hingga '+cut+' XP setelah hari berganti.')
+  const v=Number(String(inputs.adjust.value).trim().replace('−','-'))
+  if(Number.isInteger(v)&&v)lines.push('Contoh jika saldo 100 XP, setelah penyesuaian menjadi '+Math.max(0,100+v)+' XP.')
+  sample.textContent=inputs.use.value==='Nonaktif'?'Perolehan dan potongan XP dari menu ini tidak dihitung.':lines.join('\n')
+ }
+ for(const input of Object.values(inputs))input.oninput=input.onchange=update
+ update()
+}
+
 export function render(ctx){
  return mount({...ctx,fullHistory:true,xpRows},keys,({root,data,save,state,redraw})=>{
   const p=data.preferensi.find(x=>x.id==='utama')||{},today=ctx.date()
@@ -201,53 +246,53 @@ export function render(ctx){
   add(settings,'summary','Atur XP')
   settings.open=!!state.editXP
   settings.ontoggle=()=>{if(settings.isConnected)state.editXP=settings.open}
-  add(settings,'small','Pilih menu. Perubahan berlaku juga untuk riwayat. Isi 0 untuk mematikan potongan. Saldo tiap menu minimal 0 XP. Ketuk nama menu untuk mengedit.')
-  add(settings,'p','Di bawah ambang, progres di atas nol mendapat 0 XP tanpa potongan. Untuk '+labels.tasbih+', persentase tertinggi yang dipakai. Bonus tahap '+labels.target+' dijumlahkan satu kali per tahap.')
-  const rules={
-   tasbih:['Minimal satu target dzikir tercapai per hari','Tidak ada hitungan pada dzikir bertarget'],
-   ngaji:['Target halaman harian tercapai','Tidak membaca satu halaman pun'],
-   note:['Ide','Hari tanpa ide baru atau ide selesai (0 untuk mematikan)'],
-   jurnal:['Minimal satu isian atau catatan pribadi','Hari kosong'],
-   kegiatan:['Ambang tercapai','Tidak ada tugas yang selesai pada hari bertugas'],
-   checklist:['Ambang tercapai','Tidak ada centang pada hari terjadwal'],
-   ibadah:['Ambang tercapai','Tidak ada centang pada hari terjadwal'],
-   target:['Setiap target tercapai','Per target lewat tenggat yang belum selesai'],
-   bonus:['','Sekali saat streak terputus']
+  add(settings,'p','Ketuk nama menu untuk mengatur poin (XP). Saat kamu menyimpan perubahan, poin dari hari sebelumnya juga dihitung ulang.')
+  add(settings,'small','Isi potongan dengan 0 jika tidak ingin poin berkurang. Poin setiap menu paling rendah 0 XP.')
+  const cutsWhen={
+   tasbih:'Potongan jika semua dzikir yang punya target masih 0',
+   ngaji:'Potongan jika tidak membaca satu halaman pun',
+   note:'Potongan jika tidak mencatat atau menyelesaikan ide',
+   jurnal:'Potongan jika jurnal kosong',
+   kegiatan:'Potongan jika ada tugas tetapi tidak satu pun selesai',
+   checklist:'Potongan jika ada jadwal tetapi tidak ada yang dicentang',
+   ibadah:'Potongan jika ada jadwal tetapi tidak ada yang dicentang',
+   target:'Potongan per target yang lewat tenggat dan belum selesai',
+   bonus:'Potongan sekali jika satu hari terlewat'
   }
   for(const [k,label] of Object.entries(labels)){
    const line=row(settings)
    const edit=btn(line,label,()=>{
-    const fields=[['use','Status',['Aktif','Nonaktif'],off.has(k)?'Nonaktif':'Aktif']]
+    const fields=[['use','Perhitungan XP',['Aktif','Nonaktif'],off.has(k)?'Nonaktif':'Aktif']]
     const ids=[]
     function plus(key,title){
      ids.push(key)
-     fields.push([key,'Tambah XP · '+title,'number',rates[key],0,100000])
+     fields.push([key,title,'number',rates[key],0,100000])
     }
-    if(k==='bonus')for(const n of milestones)plus('b'+n,n+' hari berturut-turut')
+    if(k==='bonus')for(const n of milestones)plus('b'+n,'Bonus XP setelah '+n+' hari berturut-turut')
     else if(k==='note'){
-     plus('note','Mencatat ide berstatus apa pun, sekali per hari')
-     plus('noteDone','Setiap ide berstatus Selesai')
+     plus('note','XP jika mencatat ide (sekali sehari)')
+     plus('noteDone','XP untuk setiap ide yang selesai')
     }
     else if(k==='target'){
      stages(p).forEach((n,i)=>{
-      fields.push(['stage'+i,'Tahap '+(i+1)+' (%)','number',n,1,99])
-      plus('target'+(i+1),'Bonus tahap '+(i+1))
+      fields.push(['stage'+i,'Persentase untuk bonus ke-'+(i+1)+' (%)','number',n,1,99])
+      plus('target'+(i+1),'Tambahan XP tahap '+(i+1))
      })
-     plus(k,'Bonus 100% di luar tiga tahap sebelumnya')
-    }else if(k==='jurnal')plus(k,rules[k][0])
+     plus(k,'Tambahan XP saat target selesai 100%')
+    }else if(k==='jurnal')plus(k,'XP jika mengisi jurnal hari ini')
     else{
      const [mid,full]=tierKeys(k)
-     fields.push(['min','Ambang poin sebagian (%)','number',threshold(p,k),1,99])
-     plus(mid,'Mencapai ambang hingga kurang dari 100%')
-     plus(full,k==='ngaji'?'Target harian '+(p.target||20)+' halaman':k==='tasbih'?'Minimal satu target dzikir tercapai':'Selesai 100%')
-     if(k==='ngaji')plus('khatam','Bonus tiap khatam')
+     fields.push(['min','Minimal pencapaian untuk mendapat XP (%)','number',threshold(p,k),1,99])
+     plus(mid,'XP jika target tercapai sebagian')
+     plus(full,'XP jika mencapai 100% dari target')
+     if(k==='ngaji')plus('khatam','Bonus XP setiap khatam')
     }
-    fields.push(['cut','Kurangi XP · '+rules[k][1],'number',costFor(p,k),0,100000],
-     ['adjust','Koreksi total XP (+ atau −). Nilai ini menggantikan koreksi lama.','text',String(p.xpAdjust?.[k]||0)])
+    fields.push(['cut',cutsWhen[k]+' (XP)','number',costFor(p,k),0,100000],
+     ['adjust','Penyesuaian manual (+10, −5, atau 0 untuk membatalkan)','text',String(p.xpAdjust?.[k]||0)])
     form('Atur XP · '+label,fields,v=>{
      const [mid,full]=tierKeys(k)
      if(k==='target'&&!(v.stage0<v.stage1&&v.stage1<v.stage2))throw Error('Persentase tahap harus berurutan dari kecil ke besar.')
-     if(v.min!==undefined&&v[full]<v[mid])throw Error('XP untuk 100% harus minimal sama dengan XP ambang.')
+     if(v.min!==undefined&&v[full]<v[mid])throw Error('Poin untuk target penuh tidak boleh lebih kecil dari poin untuk target sebagian.')
      const correction=v.adjust.replace('−','-')
      if(!/^[+-]?\d{1,7}$/.test(correction))throw Error('Masukkan bilangan bulat, misalnya 10, -5 atau 0.')
      const disabled=new Set(off)
@@ -257,20 +302,21 @@ export function render(ctx){
      if(v.min!==undefined)values.xpThresholds={[k]:v.min}
      if(k==='jurnal')values.xpMiss=v.cut
      return save('preferensi','utama',values,true)
-    })
+    },inputs=>explain(inputs,k,p))
    })
    edit.style.cssText='flex:1;min-width:0;text-align:left;overflow-wrap:anywhere'
    const [mid,full]=tierKeys(k)
-   const hint=k==='note'?'Catat +'+rates.note+' / hari · Selesai +'+rates.noteDone+' / ide':k==='target'?stages(p).concat(100).map((n,i)=>n+'% +'+rates[i===3?k:'target'+(i+1)]).join(' · '):k==='jurnal'?'Terisi +'+rates[k]:k==='bonus'?'Bonus streak':threshold(p,k)+'% +'+rates[mid]+' · 100% +'+rates[full]
-   add(line,'small',off.has(k)?'Nonaktif':hint+' · Potongan '+costFor(p,k)+' XP').style.flex='1 1 150px'
+   const hint=k==='note'?'Catat +'+rates.note+' / hari · Selesai +'+rates.noteDone+' / ide':k==='target'?stages(p).concat(100).map((n,i)=>n+'% +'+rates[i===3?k:'target'+(i+1)]).join(' · '):k==='jurnal'?'Terisi +'+rates[k]:k==='bonus'?'Bonus hari berturut-turut':'Mulai '+threshold(p,k)+'% → '+rates[mid]+' XP · 100% → '+rates[full]+' XP'
+   add(line,'small',off.has(k)?'Nonaktif':hint+(costFor(p,k)?' · Potongan '+costFor(p,k)+' XP':' · Tanpa potongan')).style.flex='1 1 150px'
   }
   const hero=box(root,'Level '+level+' · '+titles[Math.min(level-1,9)])
   add(hero,'strong',xp.toLocaleString('id-ID')+' XP')
+  add(hero,'small',' · Naik satu level setiap 500 XP')
   const bar=add(hero,'progress');bar.max=500;bar.value=xp%500
   bar.style.cssText='display:block;width:100%;height:12px;accent-color:#248064;margin:8px 0'
   bar.setAttribute('aria-label','Progres level')
   add(hero,'small',remaining+' XP lagi menuju level '+(level+1))
-  metrics(root,[['XP hari ini',history[0]?.date===today?history[0].xp:0],['Streak',streak+' hari'],['Rekor',best+' hari']])
+  metrics(root,[['XP hari ini',history[0]?.date===today?history[0].xp:0],['Berturut-turut',streak+' hari'],['Rekor terlama',best+' hari']])
   if(p.xpNote){
    const note=box(root,'Catatan')
    add(note,'div',p.xpNote).style.cssText='white-space:pre-wrap;overflow-wrap:anywhere'
@@ -282,8 +328,8 @@ export function render(ctx){
    b.style.cssText='border:1px solid #859d9366;border-radius:18px;padding:6px 10px;font-size:13px;'+(earned?'background:#19654d;color:white':'')
    b.title=earned?'Diraih':'Belum diraih'
   }
-  add(badges,'p','Streak bertambah setiap hari kamu memperoleh XP dari aktivitas harian. Hari ini masih bisa diisi. Bonus diberikan saat mencapai tiap tonggak dalam satu rangkaian.')
-  const detail=box(root,'Sumber XP')
+  add(badges,'p','Dapatkan XP dari setidaknya satu aktivitas harian untuk melanjutkan hitungan. Jika satu hari penuh terlewat, hitungan dimulai lagi dari 1. Lencana yang sudah diraih tetap terlihat.')
+  const detail=box(root,'Total XP per menu')
   for(const [k,label] of Object.entries(labels)){
    const r=row(detail)
    add(r,'span',label+(k==='target'&&!off.has(k)?' · '+targets+' tercapai':'')).style.flex='1'
@@ -291,12 +337,13 @@ export function render(ctx){
    if(k==='note'&&!off.has(k)){
     add(detail,'small',logged+' hari mencatat · '+doneIdeas+' ide selesai')
    }
-   if(cuts[k]||adjust[k])add(detail,'small','Diperoleh '+totals[k]+' · Potongan −'+cuts[k]+' · Koreksi '+signed(adjust[k]))
+   if(cuts[k]||adjust[k])add(detail,'small','Diperoleh '+totals[k]+' · Potongan −'+cuts[k]+' · Penyesuaian '+signed(adjust[k]))
   }
-  add(detail,'p','Potongan harian dimulai setelah XP pertama di tiap menu dan hanya berlaku untuk hari yang sudah lewat. Koreksi manual mengubah saldo tanpa mengubah streak.')
+  add(detail,'p','Potongan harian baru berlaku setelah kamu pernah mendapat XP di menu itu. Hari ini belum dipotong. Penyesuaian manual mengubah total XP tanpa mengubah hitungan hari berturut-turut.')
   add(detail,'small','Bonus tiap tahap target dihitung sekali berdasarkan progres terkini. XP mengikuti data dan aturan saat ini. Poin ibadah hanya untuk memantau kebiasaan.')
-  const log=box(root,'Riwayat harian')
-  if(!history.length)add(log,'p','Belum ada XP harian.')
+  const log=box(root,'Riwayat XP harian')
+  if(!history.length)add(log,'p','Belum ada poin dari aktivitas harian.')
+  if(history.length)add(log,'small','Ketuk tanggal untuk melihat poin yang kamu dapat dan potongannya.')
   const start=state.offset=Math.min(state.offset||0,Math.max(0,Math.floor((history.length-1)/10)*10))
   for(const a of history.slice(start,start+10)){
    const line=add(log,'details')
