@@ -1,6 +1,6 @@
 import {form,id} from './inti.js'
 // HAQQI · Note
-export function render({el,msg,user,db,F}){
+export function render({el,msg,user,db,F,historyUI}){
  const root=el('list'), notes=F.collection(db,'users',user.uid,'notes')
  function make(parent,tag,text='',cls=''){
   const node=document.createElement(tag)
@@ -159,7 +159,7 @@ export function render({el,msg,user,db,F}){
   options(current.folder)
   title.value=r?.title||'';body.value=r?.body||''
   status.textContent='Tersimpan otomatis saat Anda menulis.'
-  search.value='';body.focus()
+  search.value='';body.focus();historyUI?.paint()
  }
  function flush(){
   clearTimeout(timer)
@@ -180,17 +180,17 @@ export function render({el,msg,user,db,F}){
    if(current===c&&!c.dirty&&c.pending===1)status.textContent='Tersimpan'
   }).catch(()=>{
    if(current===c){if(creating)c.exists=false;c.dirty=true;status.textContent='Gagal menyimpan. Salin teks Anda sebelum keluar.'}
-  }).finally(()=>{c.pending--;if(!closed&&current===c&&c.finish&&!c.pending&&!c.dirty&&!busy)close()})
+  }).finally(()=>{c.pending--;historyUI?.paint();if(!closed&&current===c&&c.finish&&!c.pending&&!c.dirty&&!busy)close()})
  }
  function changed(){
-  current.finish=false;current.dirty=true;status.textContent='Menunggu penyimpanan…'
+  current.finish=false;current.dirty=true;historyUI?.paint();status.textContent='Menunggu penyimpanan…'
   clearTimeout(timer);timer=setTimeout(flush,650)
  }
  folder.onchange=()=>{current.folder=folder.value;changed()}
  title.oninput=body.oninput=changed
  search.oninput=draw
  function close(){
-  clearTimeout(timer);el('back').textContent='';current=null;editor.hidden=true;overview.hidden=false;draw()
+  clearTimeout(timer);el('back').textContent='';current=null;historyUI?.paint();editor.hidden=true;overview.hidden=false;draw()
  }
  button(actions,'Selesai',()=>{
   flush()
@@ -202,8 +202,24 @@ export function render({el,msg,user,db,F}){
   clearTimeout(timer);busy=true;title.disabled=body.disabled=folder.disabled=true
   for(const b of actions.children)b.disabled=true
   try{await F.deleteDoc(current.ref);close()}catch{status.textContent='Gagal menghapus catatan.'}
-  finally{busy=false;folder.disabled=!ready;title.disabled=body.disabled=false;for(const b of actions.children)b.disabled=false}
+  finally{busy=false;folder.disabled=!ready;title.disabled=body.disabled=false;for(const b of actions.children)b.disabled=false;historyUI?.paint()}
  },'ntDanger')
+ historyUI?.connect({
+  path:()=>current?.ref.path,
+  blocked:()=>busy||current?.dirty||current?.pending,
+  lock(value){
+   if(!current)return
+   busy=value;title.disabled=body.disabled=value;folder.disabled=value||!ready
+   for(const b of actions.children)b.disabled=value
+  },
+  restore(v){
+   if(!current)return
+   current.exists=!!v;current.folder=v?.folder||''
+   title.value=v?.title||'';body.value=v?.body||''
+   options(current.folder);remove.hidden=!v
+   status.textContent=v?'Tersimpan':'Pembuatan catatan diurungkan.'
+  }
+ })
  const leave=e=>{if(busy)return;flush();if(e.type==='beforeunload'&&(current?.dirty||current?.pending)){e.preventDefault();e.returnValue=''}}
  const guard=e=>{if(!current)return;e.preventDefault();e.stopImmediatePropagation()
   if(busy)return

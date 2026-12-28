@@ -1,4 +1,6 @@
 import {bindMenus} from './menu.js'
+import {historySession} from './riwayat.js'
+let attachHistory=historySession()
 let stopMenus
 import {nasihat} from './nasihat.js'
 let offAdvice
@@ -161,13 +163,15 @@ import('./'+key+'.js?v=4').then(m=>{
  const ctx={menuDefaults:menus.defaults,openDebt:location.hash.toLowerCase()==="#hutang",el,msg,day,user,db,F,date,now,active:()=>token===version}
  msg('')
  m.setup?.(ctx)
- stop=m.render(ctx)
+ const detach=attachHistory(ctx,key)
+ const cleanup=m.render(ctx)
+ stop=()=>{detach?.();cleanup?.()}
 }).catch(e=>{if(token===version)msg('Gagal membuka '+key+'.js · '+e.message)})
 }
 el('back').onclick=()=>navigate(-1)
 show(route())
 login.onclick=()=>msg('Firebase sedang dimuat. Coba lagi sebentar.')
-import('./firebase.js?v=4.4').then(m=>m.connect({el,msg,login,ready:(u,fire,store)=>{stopMenus?.();offAdvice?.();live?.clear();live=session(fire);user=u;el('accountLabel').textContent=u?'Masuk sebagai '+(u.email||u.displayName||'pengguna'):'';F=live.api;db=store;stopMenus=menus.listen(u,F,db);offAdvice=nasihat(el,u,F,db);show(route());if(u)warm()}})).catch(()=>msg('Periksa file firebase.js.'))
+import('./firebase.js?v=4.4').then(m=>m.connect({el,msg,login,ready:(u,fire,store)=>{stopMenus?.();offAdvice?.();live?.clear();attachHistory=historySession();live=session(fire);user=u;el('accountLabel').textContent=u?'Masuk sebagai '+(u.email||u.displayName||'pengguna'):'';F=live.api;db=store;stopMenus=menus.listen(u,F,db);offAdvice=nasihat(el,u,F,db);show(route());if(u)warm()}})).catch(()=>msg('Periksa file firebase.js.'))
 
 let started=false
 function warm(){
