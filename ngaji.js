@@ -88,15 +88,15 @@ export function render(ctx){const back=ctx.el('back')
  #list .ngRec button{padding:5px 7px;min-height:32px;font-size:12px;margin-right:4px;border-radius:9px}
  #list .ngRec .ngDay{background:var(--navSoft)}
  #list .ngRec td:nth-child(n+2){text-align:center}
- #list .ngRec .ngField{width:68px;min-width:0;max-width:none;background:transparent;color:inherit;border:0;border-radius:5px;padding:5px 2px;height:34px;text-align:center;font-size:14px;cursor:text;appearance:textfield}
- #list .ngRec .ngField[data-ayat]::-webkit-inner-spin-button,
- #list .ngRec .ngField[data-ayat]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+ #list .ngRec .ngField{width:68px;min-width:0;max-width:none;background:transparent;color:inherit;border:0;border-radius:5px;padding:0 2px;min-height:0;height:26px;margin:0;box-sizing:border-box;vertical-align:middle;text-align:center;font-size:14px;cursor:text;appearance:textfield}
+ #list .ngRec .ngField[type=number]::-webkit-inner-spin-button,
+ #list .ngRec .ngField[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
  #list .ngRec .ngField[type=text]{width:108px}
  #list .ngRec .ngField:focus{outline:1px solid #459978;background:var(--navSoft);font-size:16px}
- #list .ngRec .ngDate{background:transparent;border:0;color:var(--navFg);text-decoration:underline dotted;text-underline-offset:4px;padding:0}
+ #list .ngRec .ngDate{background:transparent;border:0;color:var(--navFg);text-decoration:underline dotted;text-underline-offset:3px;min-height:26px;margin:0;padding:0}
  #list .ngRec .ngTools{position:sticky;left:0;display:flex;width:fit-content;gap:4px;align-items:center}
  #list .ngRec .ngTools[hidden]{display:none}
- #list .ngRec td{padding:2px 5px}
+ #list .ngRec td{padding:1px 5px;height:26px;vertical-align:middle}
  #list .ngRec .ngFoot{background:var(--navSoft)}`)
  const h=['Tanggal','Ayat','Surah','Posisi juz','Halaman','Jumlah halaman','Jumlah juz','Khatam']
  const values=[],lookup=new Map(list.map(x=>[x.id,x]))
@@ -129,7 +129,6 @@ export function render(ctx){const back=ctx.el('back')
    if(!allowed||!k){td.textContent=x&&i===5?display(v):v;return td}
    const input=fields[k]=add(td,'input','','ngField')
    input.type=k==='surah'?'text':'number'
-   if(k==="ayat")input.setAttribute("data-ayat","")
    input.placeholder='-'
    input.setAttribute('aria-label',h[i+1]+' '+label)
    if(k==='surah')input.maxLength=150
