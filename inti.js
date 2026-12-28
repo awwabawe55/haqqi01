@@ -111,7 +111,7 @@ export function mount(ctx,keys,draw){
   return F.query(col(k),F.where(field,'>=',prefix+(prefix.length===4?'-01-01':'-01')),F.where(field,'<=',prefix+(prefix.length===4?'-12-31':'-'+new Date(Date.UTC(+prefix.slice(0,4),+prefix.slice(5),0)).getUTCDate())))
  }
  function period(k){
-  if(!F.query)return ''
+  if(ctx.fullHistory||!F.query)return ''
   if(k==='jurnal')return state.date.slice(0,4)
   if(k!==monthly)return ''
   if(state.mode==='Mingguan'){

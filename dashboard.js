@@ -107,6 +107,9 @@ for(const list of [names,icons,pages])list.splice(4,1)
 pages.splice(-1,0,'jurnal','agenda','kalender')
 names.splice(-1,0,'Jurnal','Agenda','Kalender')
 icons.splice(-1,0,'M6 3h14v18H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2M8 3v18M11 8h6m-6 4h4','M6 3h12M6 21h12M8 3v4l4 5-4 5v4M16 3v4l-4 5 4 5v4','M3 5h18v16H3zM3 10h18M8 3v4m8-4v4M7 14h1m3 0h1m3 0h1M7 17h1m3 0h1')
+pages.splice(-1,0,'pencapaian')
+names.splice(-1,0,'Pencapaian')
+icons.splice(-1,0,'M6 3h12v6a6 6 0 0 1-12 0zM6 5H2v2a5 5 0 0 0 5 5M18 5h4v2a5 5 0 0 1-5 5M12 15v5M7 21h10')
 const layout=document.createElement('style')
 layout.textContent='#grid{grid-template-columns:repeat(4,minmax(0,1fr))}#grid button:last-child{display:grid;grid-column:auto;justify-content:normal}#grid button{overflow-wrap:anywhere;min-width:0}@media(max-width:840px){#grid{grid-template-columns:repeat(2,minmax(0,1fr))}}'
 document.head.append(layout)
@@ -177,7 +180,7 @@ let started=false
 function warm(){
  if(started||navigator.connection?.saveData||/2g/.test(navigator.connection?.effectiveType||''))return
  started=true
- const queue=pages.slice()
+ const queue=pages.filter(k=>k!=='pencapaian')
  function step(){
   if(!queue.length)return
   const link=document.createElement('link')
