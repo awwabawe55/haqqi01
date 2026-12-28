@@ -12,7 +12,7 @@ export function matrix(all,marks,m){
 }
 export function sheet(all,marks,m){
  const ds=Array.isArray(m)?m:dates(m)
- return [['Aktivitas','Kelompok',...ds,'Selesai','Belum'],...matrix(all,marks,m).map(r=>[r.x.name,r.x.group,...r.cells.map(v=>v??''),r.done,r.left])]
+ return [['Aktivitas','Kategori',...ds,'Selesai','Belum'],...matrix(all,marks,m).map(r=>[r.x.name,r.x.group,...r.cells.map(v=>v??''),r.done,r.left])]
 }
 export const render=ctx=>renderList(ctx,'checklist',[])
 export function renderList(ctx,k,defaults){return mount(ctx,[k,k+'Item','preferensi'],({root,data,state,redraw,save,safe,yearData})=>{
@@ -21,23 +21,25 @@ export function renderList(ctx,k,defaults){return mount(ctx,[k,k+'Item','prefere
  const worship=k==='ibadah',noun=worship?'Ibadah':'Kegiatan'
  const source=items(data,k,defaults),marks=new Map(data[k].map(x=>[x.id,x]))
  let all=source,choices,originalNames
- if(!worship){
+ {
+  const prefKey=worship?'kategoriIbadah':'kategoriCeklist'
+  const base=worship?defaults.map(x=>x.group):['Pribadi','Media','Kantin','Kesehatan']
   const none='Tanpa kategori'
   const norm=s=>s.trim().toLowerCase()
   const legacy=s=>'lama:'+norm(s||'')
   const catalog=new Map()
-  for(const name of ['Pribadi','Media','Kantin','Kesehatan',...data.checklistItem.map(x=>!x.categoryId||x.categoryId.startsWith('lama:')?x.group?.trim():'').filter(Boolean)]){
+  for(const name of [...base,...data[k+'Item'].map(x=>!x.categoryId||x.categoryId.startsWith('lama:')?x.group?.trim():'').filter(Boolean)]){
    if(!catalog.has(legacy(name))&&norm(name)!==norm(none))catalog.set(legacy(name),name)
   }
   originalNames=new Map(catalog)
-  const stored=data.preferensi.find(x=>x.id==='utama')?.kategoriCeklist||{}
+  const stored=data.preferensi.find(x=>x.id==='utama')?.[prefKey]||{}
   for(const [key,value] of Object.entries(stored)){
    if(value.name)catalog.set(value.code,value.name)
    else catalog.delete(value.code)
   }
   const change=(code,name)=>{
    const slot=Object.keys(stored).find(key=>stored[key].code===code)||id()
-   return save('preferensi','utama',{kategoriCeklist:{[slot]:{code,name}}},true)
+   return save('preferensi','utama',{[prefKey]:{[slot]:{code,name}}},true)
   }
   choices=[...catalog].map(([key,name])=>({key,name}))
   choices.push({key:'none',name:none})
@@ -64,7 +66,7 @@ export function renderList(ctx,k,defaults){return mount(ctx,[k,k+'Item','prefere
    add(r,'span',name).style.cssText='flex:1;overflow-wrap:anywhere'
    btn(r,'Edit',()=>category(code,name))
    btn(r,'Hapus',()=>{
-    if(confirm('Hapus kategori “'+name+'”? Kegiatan pindah ke Tanpa kategori. Riwayat centang tetap tersimpan.'))safe(()=>change(code,''))
+    if(confirm('Hapus kategori “'+name+'”? '+noun+' pindah ke Tanpa kategori. Riwayat centang tetap tersimpan.'))safe(()=>change(code,''))
    },'danger')
   }
   const buckets=new Map(choices.map(c=>[c.key,[]]))
@@ -73,7 +75,7 @@ export function renderList(ctx,k,defaults){return mount(ctx,[k,k+'Item','prefere
    const categoryId=catalog.has(code)?code:'none'
    buckets.get(categoryId).push({...x,categoryId,group:catalog.get(categoryId)||none})
   }
-  all=state.category?buckets.get(state.category):[...buckets.values()].flat()
+  all=[...buckets.values()].flat()
  }
  if(worship&&all.length){
   const ids=data.preferensi.find(p=>p.id==='utama')?.urutanIbadah
@@ -85,15 +87,15 @@ export function renderList(ctx,k,defaults){return mount(ctx,[k,k+'Item','prefere
   }
   for(const list of groups.values())list.sort((a,b)=>(rank.get(a.id)??rank.size)-(rank.get(b.id)??rank.size))
   all.splice(0,all.length,...Array.from(groups.values()).flat())
-  btn(top,'Atur urutan',()=>arrange(groups,save))
+  btn(top,'Atur urutan',()=>arrange(groups,save,choices.find(c=>c.key===state.category)?.name))
  }
+ if(state.category)all=all.filter(x=>x.categoryId===state.category)
  const multi=state.monthly||state.weekly,ds=state.weekly?week(d):dates(m),rows=matrix(all,marks,ds)
  function edit(x={}){
   form((x.id?'Edit ':'Tambah ')+noun.toLowerCase(),[
-   ['name',noun,'text',x.name||''],worship?['group','Kelompok','text',x.group||'Amalan lain']:['categoryId','Kategori',choices,x.categoryId||state.category||choices[0].key],
+   ['name',noun,'text',x.name||''],['categoryId','Kategori',choices,x.categoryId||state.category||choices[0].key],
    ['repeat','Jadwal',['Harian','Sekali','Senin dan Kamis',...days],x.repeat||'Harian'],
    ['start','Tanggal mulai','date',x.start||(state.monthly?ds[0]:d)],
-   ...(worship?[]:[['order','Urutan','number',x.order??source.length+1,0]])
   ],v=>save(k+'Item',x.id||id(),{order:x.order??Math.max(0,...source.map(a=>a.order||0))+1,...v,...(originalNames?.has(v.categoryId)?{group:originalNames.get(v.categoryId)}:{}),end:x.end||''}))
  }
  btn(top,'＋ '+noun,()=>edit(),'primary')
@@ -147,7 +149,7 @@ export function renderList(ctx,k,defaults){return mount(ctx,[k,k+'Item','prefere
    if(worship||!state.category){
     const section=add(t,'tr'),first=add(section,'td')
     first.style.cssText='vertical-align:middle;background:#08634f;color:white;padding:0'
-    const plus=btn(first,'',()=>edit(worship?{group}:{categoryId:entries[0].x.categoryId}))
+    const plus=btn(first,'',()=>edit({categoryId:entries[0].x.categoryId}))
     plus.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:4px;width:100%;box-sizing:border-box;min-height:32px;padding:0 7px;margin:0;color:white;font-weight:700;border-radius:0'
     const title=add(plus,'span',group)
     title.style.cssText='min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px'
@@ -174,7 +176,7 @@ export function renderList(ctx,k,defaults){return mount(ctx,[k,k+'Item','prefere
  }else if(!multi){
   for(const group of new Set(active.map(r=>r.x.group))){
    const b=box(root,group)
-   if(worship)btn(b,'＋ Ibadah',()=>edit({group}))
+   if(worship)btn(b,'＋ Ibadah',()=>edit({categoryId:active.find(r=>r.x.group===group).x.categoryId}))
    for(const {x} of active.filter(r=>r.x.group===group)){
     const r=row(b),l=add(r,'label','','hqDayTick')
     mark(l,x,d,!!marks.get(d)?.[x.id]);add(l,'span',x.name)
@@ -205,7 +207,7 @@ export function renderList(ctx,k,defaults){return mount(ctx,[k,k+'Item','prefere
   if(removed.length){
    const trash=add(admin,'details');add(trash,'summary','Terhapus · '+removed.length)
    for(const x of removed){
-    const r=row(trash);add(r,'span',(worship?x.group+' · ':'')+x.name)
+    const r=row(trash);add(r,'span',((choices.find(c=>c.key===(x.categoryId||'lama:'+(x.group||'').trim().toLowerCase()))?.name||'Tanpa kategori')+' · ')+x.name)
     btn(r,'Pulihkan',()=>safe(()=>save(k+'Item',x.id,{deleted:false},true)))
    }
   }
@@ -230,16 +232,16 @@ export function renderList(ctx,k,defaults){return mount(ctx,[k,k+'Item','prefere
  })
 })}
 
-function arrange(groups,save){
+function arrange(groups,save,selected){
  const draft=new Map([...groups].map(([g,list])=>[g,list.slice()]))
  const dlg=add(document.body,'dialog','','hdialog')
  dlg.onclose=()=>dlg.remove()
  add(dlg,'h2','Atur urutan ibadah')
  const picker=add(dlg,'select')
- picker.setAttribute('aria-label','Kelompok waktu')
+ picker.setAttribute('aria-label','Kategori')
  picker.style.width='100%'
  for(const group of draft.keys())add(picker,'option',group).value=group
- picker.value=draft.keys().next().value
+ picker.value=draft.has(selected)?selected:draft.keys().next().value
  const list=add(dlg,'div')
  list.style.cssText='max-height:48dvh;overflow:auto;margin:10px 0'
  function paint(){
