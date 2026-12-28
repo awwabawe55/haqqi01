@@ -68,10 +68,10 @@ export function updatePanel(box){
  box.append(tip)
 }
 function automatic(){
- if(!document.hidden&&Date.now()-checked>=900000)check()
+ if(!document.hidden&&Date.now()-checked>=3600000)check()
 }
 document.addEventListener('visibilitychange',automatic)
 window.addEventListener('pageshow',automatic)
-window.addEventListener('online',check)
-setInterval(automatic,900000)
+window.addEventListener('online',automatic)
+setInterval(automatic,3600000)
 automatic()

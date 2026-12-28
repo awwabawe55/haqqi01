@@ -1,3 +1,4 @@
+import {covering,advance} from './optimasi.js'
 // Cache RAM per akun. Satu listener untuk setiap koleksi dan rentang.
 export function session(sdk){
  const cache=new Map()
@@ -12,11 +13,20 @@ export function session(sdk){
   const key=scope||collection.path
   if(!key)return sdk.onSnapshot(collection,next,error)
   let entry=cache.get(key)
+  if(scope&&!entry){
+   const match=covering(cache,scope)
+   if(match){
+    entry=match.source
+    const receive=next
+    next=s=>receive(match.select(s))
+   }
+  }
   const listener={next,error}
   if(!entry){
    entry={key,listeners:new Set([listener])}
    cache.set(key,entry)
    entry.stop=sdk.onSnapshot(collection,s=>{
+    if(entry.listeners.size)advance(entry.last,s)
     entry.last=s
     for(const l of entry.listeners)l.next(s)
    },err=>{

@@ -175,22 +175,5 @@ import('./'+key+'.js?v=4').then(m=>{
 el('back').onclick=()=>navigate(-1)
 show(route())
 login.onclick=()=>msg('Firebase sedang dimuat. Coba lagi sebentar.')
-import('./firebase.js?v=4.4').then(m=>m.connect({el,msg,login,ready:(u,fire,store)=>{stopMenus?.();offAdvice?.();live?.clear();attachHistory=historySession();live=session(fire);user=u;el('accountLabel').textContent=u?'Masuk sebagai '+(u.email||u.displayName||'pengguna'):'';F=live.api;db=store;stopMenus=menus.listen(u,F,db);offAdvice=nasihat(el,u,F,db);show(route());if(u)warm()}})).catch(()=>msg('Periksa file firebase.js.'))
+import('./firebase.js?v=4.4').then(m=>m.connect({el,msg,login,ready:(u,fire,store)=>{stopMenus?.();offAdvice?.();live?.clear();attachHistory=historySession();live=session(fire);user=u;el('accountLabel').textContent=u?'Masuk sebagai '+(u.email||u.displayName||'pengguna'):'';F=live.api;db=store;stopMenus=menus.listen(u,F,db);offAdvice=nasihat(el,u,F,db);show(route())}})).catch(()=>msg('Periksa file firebase.js.'))
 
-let started=false
-function warm(){
- if(started||navigator.connection?.saveData||/2g/.test(navigator.connection?.effectiveType||''))return
- started=true
- const queue=pages.filter(k=>k!=='pencapaian')
- function step(){
-  if(!queue.length)return
-  const link=document.createElement('link')
-  link.rel='modulepreload'
-  link.href='./'+queue.shift()+'.js'+suffix
-  link.fetchPriority='low'
-  document.head.append(link)
-  setTimeout(step,180)
- }
- if(window.requestIdleCallback)window.requestIdleCallback(step)
- else setTimeout(step,700)
-}

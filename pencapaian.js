@@ -1,3 +1,4 @@
+import {project} from './optimasi.js'
 import {arrange} from './menu.js'
 import {mount,add,btn,row,box,form,fmt,metrics,id} from './inti.js'
 import {items,due} from './daftar.js'
@@ -146,11 +147,10 @@ export function score(data,today,p={}){
 }
 
 // Snapshot Firestore bersifat tetap. Lepaskan hasil konversi saat snapshot dibuang.
-const snapshots=new WeakMap(), versions=new WeakMap(), sessions=new WeakMap()
+const versions=new WeakMap(), sessions=new WeakMap()
 let serial=0
 function xpRows(s,k){
- if(snapshots.has(s))return snapshots.get(s)
- const rows=s.docs.map(doc=>{
+ const rows=project(s,doc=>{
   const id=doc.id,x=doc.data()
   if(k==='jurnal')return {id,note:x.note?.trim()||x.answers?.some(q=>String(q.answer??'').trim())?'1':''}
   if(k==='kegiatan')return {id,date:x.date,status:x.status}
@@ -159,8 +159,7 @@ function xpRows(s,k){
   if(k==='target')return {id,due:x.due,goal:x.goal,done:x.done}
   return {...x,id}
  })
- snapshots.set(s,rows)
- versions.set(rows,++serial)
+ if(!versions.has(rows))versions.set(rows,++serial)
  return rows
 }
 function cachedScore(session,data,today,p){
