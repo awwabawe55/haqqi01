@@ -31,8 +31,42 @@ export function render({el,msg,user,db,F}){
  #list .ntFolders{margin:9px 0 13px;gap:6px}
  #list .ntFolders button{font-size:13px;padding:9px 11px;overflow-wrap:anywhere}
  #list .ntEdit select{max-width:100%;padding:9px;border:1px solid #bddace;border-radius:10px;color:inherit;background:white;font-size:16px}
+ #list .ntEdit :is(input,textarea):focus{outline:none;border-color:transparent;box-shadow:none;caret-color:#08654c}
+ #list .ntEdit input:focus{border-bottom-color:#b3dccc}
+ #panel #list :is(.ntBar,.ntNav) button,#panel #list .ntEdit select,#panel:has(.ntEdit) #back{
+   min-height:32px;padding:4px 8px;font-size:12px;line-height:1.25;border-radius:9px
+ }
+ #panel #list .ntNav button{font-size:clamp(11px,3vw,12px);padding:4px 2px}
+ #panel #list .ntEdit select{padding:3px 6px;font-size:13px}
+ #panel #list .ntEdit .ntBar{margin:4px 0 0}
+ #panel #list .ntFolders:empty{margin:6px 0}
+ @media(forced-colors:active){#list .ntEdit :is(input,textarea):focus{outline:1px solid Highlight}}
  .ntBadge{font-size:12px;color:#07664d;font-weight:600;overflow-wrap:anywhere}
  
+ #list .ntGrid{display:block;columns:2;column-gap:8px;padding-bottom:54px}
+ @media(min-width:630px){#list .ntGrid{columns:3;column-gap:12px}}
+ @media(min-width:990px){#list .ntGrid{columns:4}}
+ #panel #list .ntGrid .ntCard{display:inline-flex;vertical-align:top;break-inside:avoid;width:100%;gap:5px;margin:0 0 8px;padding:11px 10px 4px;border:1px solid #cbdcd4;border-radius:13px;box-shadow:none}
+ #list .ntRead{width:100%;color:inherit;min-width:0;min-height:28px;border-radius:0;font-size:13px;line-height:1.32}
+ #list .ntRead b{font-size:14px;font-weight:600}
+ #list .ntRead span{font-size:12px;line-height:1.32;-webkit-line-clamp:10;overflow-wrap:anywhere;margin:0}
+ #list .ntRead b+span{margin-top:6px}
+ #panel #list .ntCard .ntBar{margin:0;gap:1px}
+ #list .ntCard small{font-size:10px;color:#587367}
+ #panel #list .ntCard .ntBar button{display:grid;place-items:center;width:32px;height:32px;padding:0;border:none;background:transparent;font-size:0;color:#497464}
+ #list .ntCard .ntBar button:before{content:"";width:16px;height:16px;background:currentColor;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 3h10v7l3 5H4l3-5zM12 15v7' fill='none' stroke='black' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat}
+ #panel #list .ntPinned .ntBar button{background:#d7efe2;border-radius:50%;color:#075542}
+ #panel #list .ntEdit{background:transparent;box-shadow:none;border:0;padding:4px;margin-top:5px}
+ #panel:has(.ntEdit:not([hidden])) #title{display:none}
+ #panel #list .ntEdit :is(input,textarea){background:transparent;border:none;box-shadow:none;outline:none;padding:6px 0;line-height:1.35;caret-color:#08654c}
+ #panel #list .ntEdit input{font-size:18px;font-weight:500;margin-top:8px}
+ #panel #list .ntEdit textarea{font-size:14px;min-height:40dvh;resize:none}
+ #panel #list .ntEdit p{font-size:11px;min-height:14px;margin:5px 0}
+ #panel #list .ntEdit select{background:transparent;border:none;padding:0;font-size:12px}
+ #panel:has(.ntEdit) #back{background:transparent;border:none;padding-left:0}
+ #list .ntBadge{font-size:11px}
+ @media(min-width:630px){#list .ntRead span{font-size:13px}#panel #list .ntEdit textarea{font-size:15px}}
+ @media(forced-colors:active){#panel #list .ntEdit :is(input,textarea):focus{outline:1px solid Highlight}}
  `)
  const overview=make(root,'div')
  const nav=make(overview,'div','','ntNav')
@@ -45,7 +79,7 @@ export function render({el,msg,user,db,F}){
  const folder=make(editor,'select')
  folder.setAttribute('aria-label','Folder catatan')
  const title=make(editor,'input'),body=make(editor,'textarea')
- title.placeholder='Judul (opsional)';body.placeholder='Tulis catatan…'
+ title.placeholder='Judul';body.placeholder='Catatan'
  title.maxLength=160;body.maxLength=30000
  for(const e of [search,title,body]){e.dir='auto';e.setAttribute('aria-label',e.placeholder)}
  const status=make(editor,'p');status.setAttribute('role','status')
@@ -96,6 +130,7 @@ export function render({el,msg,user,db,F}){
   for(const [k,name] of names)make(folder,'option',name).value=k
   folder.value=names.has(key)?key:''
  }
+ const short=new Intl.DateTimeFormat('id-ID',{day:'numeric',month:'short',year:'numeric',timeZone:'Asia/Jakarta'})
  const format=new Intl.DateTimeFormat('id-ID',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',timeZone:'Asia/Jakarta'})
  function draw(){
   const q=search.value.trim().toLowerCase()
@@ -106,13 +141,15 @@ export function render({el,msg,user,db,F}){
    const card=make(grid,'article','','ntCard'+(r.pinned?' ntPinned':''))
    if(names.has(r.folder))make(card,'div',names.get(r.folder),'ntBadge')
    const read=button(card,'',()=>open(r),'ntRead')
-   make(read,'b',r.title||r.body.split('\n')[0]||'Tanpa judul').dir='auto'
-   make(read,'span',r.title?r.body:r.body.split('\n').slice(1).join('\n')).dir='auto'
+   if(r.title)make(read,'b',r.title).dir='auto'
+   if(r.body||!r.title)make(read,'span',r.body||'Tanpa judul').dir='auto'
    const footer=make(card,'div','','ntBar')
-   make(footer,'small',format.format(r.updated)+' WIB')
-   button(footer,r.pinned?'Lepas sematan':'Sematkan',()=>{
+   make(footer,'small',short.format(r.updated)).title=format.format(r.updated)+' WIB'
+   const pin=button(footer,r.pinned?'Lepas sematan':'Sematkan',()=>{
     F.updateDoc(r.ref,{pinned:!r.pinned}).catch(()=>{if(!closed)msg('Gagal mengubah sematan.')})
    })
+   pin.title=pin.textContent
+   pin.setAttribute('aria-label',pin.title)
   }
  }
  function open(r){
