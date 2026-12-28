@@ -8,7 +8,7 @@ export function session(sdk){
   entry.stop?.()
   entry.listeners.clear()
  }
- function onSnapshot(collection,next,error,scope){
+ function onSnapshot(collection,next,error,scope,keep=false){
   const key=scope||collection.path
   if(!key)return sdk.onSnapshot(collection,next,error)
   let entry=cache.get(key)
@@ -29,11 +29,15 @@ export function session(sdk){
    entry.listeners.add(listener)
    if(entry.last)next(entry.last)
   }
-  return ()=>{
-   if(!entry.listeners.delete(listener)||entry.listeners.size)return
+  if(keep)entry.long=true
+  return (release=false)=>{
+   if(!entry.listeners.delete(listener))return
+   if(keep&&release)entry.long=false
+   if(entry.listeners.size)return
+   if(keep&&release){drop(entry);return}
    entry.idle=Date.now()
-   entry.timer=setTimeout(()=>drop(entry),/\/(keuangan|hutang)$/.test(key)?300000:90000)
-   const unused=[...cache.values()].filter(x=>!x.listeners.size).sort((a,b)=>a.idle-b.idle)
+   entry.timer=setTimeout(()=>drop(entry),entry.long?900000:/\/(keuangan|hutang)$/.test(key)?300000:90000)
+   const unused=[...cache.values()].filter(x=>!x.listeners.size&&!x.long).sort((a,b)=>a.idle-b.idle)
    while(unused.length>10)drop(unused.shift())
   }
  }

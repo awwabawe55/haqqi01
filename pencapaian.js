@@ -33,15 +33,7 @@ export function score(data,today,p={}){
  }
  for(const [d,a] of tasks)ratio(d,'kegiatan',...a)
  for(const k of ['ibadah','checklist']){
-  const list=items(data,k,k==='ibadah'?defaults:[])
-  for(const x of data[k]){
-   let n=0,total=0
-   for(const v of list){
-    if(x[v.id]===true){n++;total++}
-    else if(due(v,x.id))total++
-   }
-   ratio(x.id,k,n,total)
-  }
+  if(!off.has(k))for(const [d,n,total] of completion(data,k))ratio(d,k,n,total)
  }
  const history=[...days.values()].sort((a,b)=>a.date.localeCompare(b.date))
  let streak=0,best=0,last=-Infinity
@@ -59,10 +51,53 @@ export function score(data,today,p={}){
  return {xp,streak,best,targets,totals,history:history.reverse(),rates,off}
 }
 
+// Snapshot Firestore bersifat tetap. Lepaskan hasil konversi saat snapshot dibuang.
+const snapshots=new WeakMap(), versions=new WeakMap(), sessions=new WeakMap()
+let serial=0
+function xpRows(s,k){
+ if(snapshots.has(s))return snapshots.get(s)
+ const rows=s.docs.map(doc=>{
+  const id=doc.id,x=doc.data()
+  if(k==='jurnal')return {id,note:x.note?.trim()||x.answers?.some(q=>String(q.answer??'').trim())?'1':''}
+  if(k==='kegiatan')return {id,date:x.date,status:x.status}
+  if(k==='ngaji')return {id,hal:x.hal}
+  if(k==='target')return {id,goal:x.goal,done:x.done}
+  return {...x,id}
+ })
+ snapshots.set(s,rows)
+ versions.set(rows,++serial)
+ return rows
+}
+function cachedScore(session,data,today,p){
+ const key=JSON.stringify([today,p.target,p.xpMin,p.xpRates,p.xpOff,...keys.slice(1).map(k=>versions.get(data[k])||0)])
+ const cached=sessions.get(session)
+ if(cached?.key===key)return cached.value
+ const value=score(data,today,p)
+ sessions.set(session,{key,value})
+ return value
+}
+const counts=new WeakMap()
+function completion(data,k){
+ const marks=data[k],schedules=data[k+'Item']
+ const prior=counts.get(marks)
+ if(versions.has(marks)&&prior?.schedules===schedules)return prior.rows
+ const list=items(data,k,k==='ibadah'?defaults:[])
+ const rows=marks.map(x=>{
+  let done=0,total=0
+  for(const v of list){
+   if(x[v.id]===true){done++;total++}
+   else if(due(v,x.id))total++
+  }
+  return [x.id,done,total]
+ })
+ if(versions.has(marks))counts.set(marks,{schedules,rows})
+ return rows
+}
+
 export function render(ctx){
- return mount({...ctx,fullHistory:true},keys,({root,data,save,state,redraw})=>{
+ return mount({...ctx,fullHistory:true,xpRows},keys,({root,data,save,state,redraw})=>{
   const p=data.preferensi.find(x=>x.id==='utama')||{},today=ctx.date()
-  const {xp,streak,best,targets,totals,history,rates,off}=score(data,today,p)
+  const {xp,streak,best,targets,totals,history,rates,off}=cachedScore(ctx.F,data,today,p)
   const level=Math.floor(xp/500)+1,remaining=500-xp%500
   const top=row(root)
   btn(top,'Catatan',()=>form('Catatan pencapaian',[['note','?Refleksi dan rencana pribadi','textarea',p.xpNote||'']],v=>save('preferensi','utama',{xpNote:v.note},true)),'primary')
@@ -105,7 +140,7 @@ export function render(ctx){
   const detail=box(root,'Sumber XP')
   for(const [k,label] of Object.entries(labels)){
    const r=row(detail)
-   add(r,'span',label+(k==='target'?' · '+targets+' tercapai':'')).style.flex='1'
+   add(r,'span',label+(k==='target'&&!off.has(k)?' · '+targets+' tercapai':'')).style.flex='1'
    add(r,'strong',off.has(k)?'Nonaktif':totals[k].toLocaleString('id-ID')+' XP')
   }
   add(detail,'small','Target pribadi dihitung sekali per target tanpa tanggal. XP mengikuti data dan aturan saat ini. Poin ibadah hanya untuk memantau kebiasaan.')

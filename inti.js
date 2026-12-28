@@ -128,7 +128,19 @@ export function mount(ctx,keys,draw){
   return unpack(snap)
  }
  function listen(k){
-  const prefix=period(k),old=subscriptions.get(k)
+  const old=subscriptions.get(k)
+  if(ctx.xpRows&&k!=='preferensi'){
+   if(!data.preferensi)return
+   const off=data.preferensi.find(p=>p.id==='utama')?.xpOff||[]
+   if(off.includes(k.replace(/Item$/,''))){
+    old?.stop(true)
+    subscriptions.delete(k)
+    data[k]??=[]
+    if(old)data[k]=[]
+    return
+   }
+  }
+  const prefix=period(k)
   if(old?.prefix===prefix)return
   old?.stop()
   delete data[k]
@@ -137,7 +149,8 @@ export function mount(ctx,keys,draw){
   const query=prefix?range(k,prefix):col(k)
   const callbacks=[s=>{
    if(!active()||subscriptions.get(k)!==sub)return
-   data[k]=unpack(s)
+   data[k]=ctx.xpRows?ctx.xpRows(s,k):unpack(s)
+   if(ctx.xpRows&&k==='preferensi')for(const key of keys)if(key!==k)listen(key)
    if(keys.every(k=>data[k])&&!state.queued){
     state.queued=true
     queueMicrotask(()=>{state.queued=false;if(active())redraw()})
@@ -151,6 +164,7 @@ export function mount(ctx,keys,draw){
    }
   }]
   if(prefix&&F.sharedRanges)callbacks.push(col(k).path+'@'+prefix)
+  if(ctx.xpRows&&F.sharedRanges)callbacks.push(undefined,true)
   sub.stop=F.onSnapshot(query,...callbacks)
  }
  function redraw(){
