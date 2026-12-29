@@ -128,16 +128,17 @@ export function mount(ctx,keys,draw){
     return
    }
   }
-  const prefix=period(k)
+  const split=ctx.splitXP&&F.listenXP&&ctx.splitXP.has(k)
+  const prefix=split?date()+'#'+(state.xpRefresh||0):period(k)
   if(old?.prefix===prefix)return
   old?.stop()
   delete data[k]
   const sub={prefix}
   subscriptions.set(k,sub)
-  const query=prefix?range(k,prefix):col(k)
+  const query=prefix&&!split?range(k,prefix):col(k)
   const callbacks=[s=>{
    if(!active()||subscriptions.get(k)!==sub)return
-   data[k]=ctx.xpRows?ctx.xpRows(s,k):unpack(s)
+   data[k]=split?s:ctx.xpRows?ctx.xpRows(s,k):unpack(s)
    if(ctx.xpRows&&k==='preferensi')for(const key of keys)if(key!==k)listen(key)
    if(keys.every(k=>data[k])&&!state.queued){
     state.queued=true
@@ -147,10 +148,15 @@ export function mount(ctx,keys,draw){
    if(active()&&subscriptions.get(k)===sub){
     msg('Gagal membaca '+k+' · '+e.message)
     subscriptions.delete(k)
+    sub.stop?.(true)
     root.replaceChildren()
     btn(root,'Coba lagi',redraw)
    }
   }]
+  if(split){
+   sub.stop=ctx.xpSubscribe(ctx,k,query,state,...callbacks)
+   return
+  }
   if(prefix&&F.sharedRanges)callbacks.push(col(k).path+'@'+prefix)
   if(ctx.xpRows&&F.sharedRanges)callbacks.push(undefined,true)
   sub.stop=F.onSnapshot(query,...callbacks)

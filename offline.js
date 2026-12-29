@@ -107,6 +107,7 @@ export function connectHybrid(sdk,app){
  }
  F.runTransaction=(...args)=>navigator.onLine?track(sdk.runTransaction(...args)):Promise.reject(Error('Tindakan ini memerlukan internet.'))
  F.hybrid=enabled
+ if(enabled)F.listenXP=(query,options,next,error)=>sdk.onSnapshot(query,options,next,error)
  window.haqqiPending=()=>!!(pending||checking)
  window.addEventListener('online',refresh)
  window.addEventListener('offline',paint)

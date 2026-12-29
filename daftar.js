@@ -1,8 +1,11 @@
 import {mount,add,btn,box,row,metrics,pick,fmt,form,id} from './inti.js'
 export const days=['Ahad','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu']
 export function due(x,d){
+ if((x.start&&d<x.start)||(x.end&&d>=x.end))return false
+ if(x.repeat==='Harian')return true
+ if(x.repeat==='Sekali')return d===x.start
  const weekday=new Date(d+'T12:00Z').getUTCDay()
- return (!x.start||d>=x.start)&&(!x.end||d<x.end)&&(x.repeat==='Harian'||x.repeat==='Sekali'&&d===x.start||x.repeat===days[weekday]||x.repeat==='Senin dan Kamis'&&[1,4].includes(weekday))
+ return x.repeat===days[weekday]||x.repeat==='Senin dan Kamis'&&(weekday===1||weekday===4)
 }
 export function items(data,k,defaults){
  const custom=data[k+'Item']
