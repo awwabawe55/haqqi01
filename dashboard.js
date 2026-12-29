@@ -155,6 +155,8 @@ function followURL(){
 }
 window.addEventListener('hashchange',followURL)
 function show(i){
+document.getElementById('archiveAction')?.remove()
+document.getElementById('archiveDialog')?.close()
 paintBar(i,history.state?.hqPrev)
 document.title=i<0?homeTitle:names[i]+' · HAQQI'
 window.scrollTo(0,0)
@@ -167,6 +169,20 @@ import('./'+key+'.js?v=4').then(m=>{
  const ctx={menuDefaults:menus.defaults,openDebt:location.hash.toLowerCase()==="#hutang",el,msg,day,user,db,F,date,now,active:()=>token===version}
  msg('')
  m.setup?.(ctx)
+ const archive=document.createElement('button')
+ archive.type='button';archive.id='archiveAction'
+ archive.style.cssText='margin:12px 0;font-size:13px'
+ archive.textContent=key==='kalender'?'Arsip Excel':'Arsip Excel & reset'
+ archive.onclick=async()=>{
+  if(!window.dispatchEvent(new Event('haqqi-leave',{cancelable:true})))return
+  archive.disabled=true
+  try{
+   const m=await import('./arsip.js')
+   if(ctx.active())m.openArchive({...ctx,F},key,pages.map((key,n)=>({key,title:names[n]})))
+  }catch(e){alert('Gagal membuka arsip. '+e.message)}
+  finally{archive.disabled=false}
+ }
+ el('panel').append(archive)
  const detach=attachHistory(ctx,key)
  const cleanup=m.render(ctx)
  stop=()=>{detach?.();cleanup?.()}

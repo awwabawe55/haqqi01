@@ -232,7 +232,7 @@ function explain(inputs,k,p){
 
 // One bucket per creation month. Keep its key stable even if an entry is rescheduled.
 const manualCache=new WeakMap()
-function ledger(docs){
+export function ledger(docs){
  if(manualCache.has(docs))return manualCache.get(docs)
  const entries=[]
  for(const doc of docs)for(const [key,x] of Object.entries(doc.entries||{})){
@@ -243,7 +243,7 @@ function ledger(docs){
  manualCache.set(docs,entries)
  return entries
 }
-function withManual(base,entries,today,p){
+export function withManual(base,entries,today,p){
  const adjust={...base.adjust},net={}
  for(const x of entries){
   if(x.date>today||base.off.has(x.menu))continue
