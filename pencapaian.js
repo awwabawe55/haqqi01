@@ -1,4 +1,4 @@
-import {project} from './optimasi.js'
+import {project,advance} from './optimasi.js'
 import {arrange} from './menu.js'
 import {mount,add,btn,row,box,form,fmt,metrics,id} from './inti.js'
 import {items,due} from './daftar.js'
@@ -170,19 +170,23 @@ function cachedScore(session,data,today,p){
  sessions.set(session,{key,value})
  return value
 }
-const counts=new WeakMap()
+const counts=new WeakMap(), dailyCounts=new WeakMap()
 function completion(data,k){
  const marks=data[k],schedules=data[k+'Item']
  const prior=counts.get(marks)
  if(versions.has(marks)&&prior?.schedules===schedules)return prior.rows
  const list=items(data,k,k==='ibadah'?defaults:[])
  const rows=marks.map(x=>{
+  const cached=dailyCounts.get(x)
+  if(versions.has(marks)&&cached?.schedules===schedules)return cached.row
   let done=0,total=0
   for(const v of list){
    if(x[v.id]===true){done++;total++}
    else if(due(v,x.id))total++
   }
-  return [x.id,done,total]
+  const row=[x.id,done,total]
+  if(versions.has(marks))dailyCounts.set(x,{schedules,row})
+  return row
  })
  if(versions.has(marks))counts.set(marks,{schedules,rows})
  return rows
@@ -315,8 +319,80 @@ function manualPanel(root,top,entries,today,labels,off,p,state,redraw,save,safe,
  add(panel,'small','Poin berlaku lintas bulan. Jika total suatu menu kurang dari 0, yang ditampilkan 0. Sisa potongan tetap masuk perhitungan berikutnya. Poin manual tidak mengubah hitungan hari berturut-turut.')
 }
 
+// Hanya dua bulan kalender terbaru yang perlu langganan jaringan terus-menerus.
+// Tanggal pemeriksaan dan jumlah dokumen saja yang masuk localStorage.
+const splitXP=new Set(['ibadah','checklist','ngaji','jurnal','kegiatan'])
+export function xpSubscribe(ctx,k,col,state,next,error){
+ const {F}=ctx,today=ctx.date()
+ const cutoff=new Date(Date.UTC(+today.slice(0,4),+today.slice(5,7)-2,1)).toISOString().slice(0,10)
+ const field=k==='kegiatan'?'date':F.documentId()
+ const past=F.query(col,F.where(field,'<',cutoff))
+ const recent=F.query(col,F.where(field,'>=',cutoff))
+ const key='haqqi-xp-v1:'+col.path
+ const checks=state.xpChecks??=new Map()
+ const check={busy:false}
+ checks.set(k,check)
+ let saved
+ try{saved=JSON.parse(localStorage.getItem(key))}catch{}
+ let expected=saved?.day===today?saved.count:null
+ let retries=0,stopped=false,stopOld,stopNew,oldRows,newRows,lastOld,lastNew,revision=0
+ function emit(){
+  if(stopped||!oldRows||!newRows)return
+  const rows=oldRows.concat(newRows)
+  versions.set(rows,++serial)
+  next(rows)
+ }
+ function listenPast(network){
+  if(stopped)return
+  const token=++revision
+  lastOld=null
+  stopOld?.()
+  check.busy=network
+  const options=network?{includeMetadataChanges:true}:{source:'cache'}
+  stopOld=F.listenXP(past,options,s=>{
+   if(stopped||revision!==token)return
+   const synced=network&&!s.metadata.fromCache&&!s.metadata.hasPendingWrites
+   if(synced){
+    expected=s.size
+    try{localStorage.setItem(key,JSON.stringify({day:today,count:expected}))}catch{}
+    check.busy=false
+   }
+   if(!network&&s.size!==expected&&navigator.onLine&&!s.metadata.hasPendingWrites){
+    retries++
+    listenPast(true)
+    return
+   }
+   if(!lastOld||s.docChanges().length){
+    advance(lastOld,s)
+    lastOld=s
+    oldRows=xpRows(s,k)
+    emit()
+   }else if(synced)emit()
+   if(synced&&revision===token&&retries<1){
+    // Pindah ke cache lokal. Snapshot pertama langganan baru berisi semua baris.
+    lastOld=null
+    listenPast(false)
+   }
+  },err=>{if(!stopped&&revision===token)error(err)})
+ }
+ const reconnect=()=>{if(!check.busy&&expected!==lastOld?.size)listenPast(true)}
+ window.addEventListener('online',reconnect)
+ listenPast(expected==null||!!state.xpRefresh)
+ stopNew=F.onSnapshot(recent,s=>{
+  if(stopped)return
+  if(lastNew)advance(lastNew,s)
+  lastNew=s
+  newRows=xpRows(s,k)
+  emit()
+ },error,col.path+'#xp:'+cutoff,true)
+ return release=>{
+  stopped=true;stopOld?.();stopNew?.(release)
+  window.removeEventListener('online',reconnect)
+  if(checks.get(k)===check)checks.delete(k)
+ }
+}
 export function render(ctx){
- return mount({...ctx,fullHistory:true,xpRows},[...keys,'xpManual'],({root,data,save,state,redraw,safe})=>{
+ return mount({...ctx,fullHistory:true,xpRows,splitXP,xpSubscribe},[...keys,'xpManual'],({root,data,save,state,redraw,safe})=>{
   const p=data.preferensi.find(x=>x.id==='utama')||{},today=ctx.date()
   const entries=ledger(data.xpManual)
   const {xp,streak,best,targets,logged,doneIdeas,cuts,adjust,totals,history,rates,off}=withManual(cachedScore(ctx.F,data,today,p),entries,today,p)
@@ -325,6 +401,23 @@ export function render(ctx){
   const top=row(root)
   btn(top,'Catatan',()=>form('Catatan pencapaian',[['note','?Refleksi dan rencana pribadi','textarea',p.xpNote||'']],v=>save('preferensi','utama',{xpNote:v.note},true)),'primary')
   manualPanel(root,top,entries,today,labels,off,p,state,redraw,save,safe,ctx.F)
+  const syncBar=row(root)
+  syncBar.style.margin='10px 0'
+  if(ctx.F.listenXP&&state.xpChecks?.size){
+   const busy=[...state.xpChecks.values()].some(c=>c.busy)
+   const refresh=btn(syncBar,'Sinkronkan riwayat',()=>{
+    if(!navigator.onLine)return alert('Sambungkan internet terlebih dahulu.')
+    if(!confirm('Baca ulang riwayat lama dari Firebase? Ini memakai kuota baca.'))return
+    state.xpRefresh=(state.xpRefresh||0)+1
+    redraw()
+   })
+   refresh.disabled=busy&&navigator.onLine
+   add(root,'small',!navigator.onLine?'Offline · XP sementara berdasarkan data di perangkat.':busy?'Memeriksa riwayat lama…':'Riwayat sebelum bulan lalu diperiksa sekali sehari. Setelah mengedit data lama di perangkat lain, tekan Sinkronkan riwayat.')
+  }else{
+   const refresh=btn(syncBar,'Sinkronkan riwayat',()=>{})
+   refresh.disabled=true
+   add(root,'small',ctx.F.listenXP?'Tidak ada sumber XP harian yang perlu disinkronkan.':'Riwayat diperbarui otomatis saat online. Untuk sinkronisasi manual, buka Pengaturan → Akses offline → Aktifkan offline.')
+  }
   const settings=add(root,'details','','hbox')
   add(settings,'summary','Atur XP')
   settings.open=!!state.editXP
