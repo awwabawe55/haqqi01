@@ -1,6 +1,6 @@
 import {annual} from './rekap.js'
 import {mount,add,btn,box,row,metrics,fmt,form,id,sum,week} from './inti.js'
-import {calendar,months,download,taskHeaders,taskRow} from './planner.js'
+import {calendar,months,taskHeaders,taskRow} from './planner.js'
 export function minutes(start,end){
  if(!start||!end)return 0
  const val=t=>Number(t.slice(0,2))*60+Number(t.slice(3,5))
@@ -12,7 +12,7 @@ const order=(a,b)=>a.date.localeCompare(b.date)||(a.start||'99').localeCompare(b
 export function yearSheets(rows,year){
  return Object.fromEntries(months.map((name,i)=>[name,[taskHeaders,...rows.filter(x=>x.date.startsWith(year+'-'+String(i+1).padStart(2,'0'))).sort(order).map(taskRow)]]))
 }
-export function render(ctx){return mount(ctx,['kegiatan'],({root,data,state,redraw,save,del,safe,yearData})=>{
+export function render(ctx){return mount(ctx,['kegiatan'],({root,data,state,redraw,save,del,safe})=>{
  const d=state.date,m=d.slice(0,7),y=m.slice(0,4),today=ctx.date()
  const top=calendar(root,state,ctx,redraw)
  const span=state.weekly?week(d):null
@@ -91,17 +91,5 @@ export function render(ctx){return mount(ctx,['kegiatan'],({root,data,state,redr
  annual(root,state,y,'Kegiatan',['Tugas','Selesai','Belum tuntas','Menit'],prefix=>{
   const selected=data.kegiatan.filter(x=>x.date.startsWith(prefix)),done=selected.filter(finished).length
   return [selected.length,done,selected.length-done,sum(selected,x=>Number(x.minutes)||0)]
- })
- const out=row(root)
- const tag=span?span[0]+'_'+span[6]:m
- btn(out,'Excel '+tag,()=>download({Aktivitas:[taskHeaders,...(span?rows:data.kegiatan.filter(x=>x.date.startsWith(m)).sort(order)).map(taskRow)]},'Kegiatan-'+tag))
- const annualButton=btn(out,'Excel '+y,async()=>{
-  annualButton.disabled=true
-  try{
-   const full=await yearData('kegiatan',y)
-   if(!ctx.active())return
-   await download(yearSheets(full,y),'Kegiatan-'+y)
-  }catch(e){alert('Gagal memuat data tahunan. Periksa koneksi dan coba lagi.')}
-  finally{annualButton.disabled=false}
  })
 })}

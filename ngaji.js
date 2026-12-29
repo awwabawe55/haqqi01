@@ -1,5 +1,5 @@
 import {periods,dates,months} from './planner.js'
-import {mount,add,btn,box,row,metrics,pick,fmt,form,table,csv,sum} from './inti.js'
+import {mount,add,btn,box,row,metrics,pick,fmt,form,table,sum} from './inti.js'
 // Halaman pertama tiap juz, diikuti batas akhir eksklusif.
 const starts=[1,22,42,62,82,102,121,142,162,182,201,222,242,262,282,302,322,342,362,382,402,422,442,462,482,502,522,542,562,582,605]
 export const position=h=>Math.max(1,starts.findIndex(n=>n>h))
@@ -100,7 +100,7 @@ export function render(ctx){const back=ctx.el('back')
  #list .ngRec td{padding:1px 5px;height:26px;vertical-align:middle}
  #list .ngRec .ngFoot{background:var(--navSoft)}`)
  const h=['Tanggal','Ayat','Surah','Posisi juz','Halaman','Jumlah halaman','Jumlah juz','Khatam']
- const values=[],lookup=new Map(list.map(x=>[x.id,x]))
+ const lookup=new Map(list.map(x=>[x.id,x]))
  const wrap=add(summary,'div','','hscroll ngRec'),t=add(wrap,'table'),head=add(t,'tr')
  h.forEach(v=>add(head,'th',v))
  const today=ctx.date()
@@ -165,12 +165,9 @@ export function render(ctx){const back=ctx.el('back')
    add(tools,'small',day)
    if(draft.has(day))fields.hal.oninput()
   }
-  values.push([day,...cells])
   if(day===(span.includes(state.lastNg)?state.lastNg:period.date)||(!focus&&x))focus=tr
  }
  if(focus)wrap.scrollTop=Math.max(0,focus.offsetTop-head.offsetTop-wrap.clientHeight/2)
- const totalRow=['Total','','','','',pages,juz,khatam]
- csv(summary,'Ngaji-'+(period.monthly?month:span[0]+'_'+span.at(-1)),[h,...values,totalRow])
  const annual=add(root,'details','','hbox')
  add(annual,'summary','Rekap tahunan · '+year)
  const heads=['Bulan','Hari tercatat','Halaman','Jumlah juz','Khatam']
@@ -178,7 +175,6 @@ export function render(ctx){const back=ctx.el('back')
  const rows=months.map((name,i)=>[name,...totals(yearly.filter(x=>+x.id.slice(5,7)===i+1))])
  rows.push(['Total',...totals(yearly)])
  table(annual,heads,rows.map(r=>r.map((v,i)=>i===3?display(v):v)))
- csv(annual,'Rekap-Ngaji-'+year,[heads,...rows])
 })
  back.hidden=true
  return ()=>{back.hidden=false;stop()}

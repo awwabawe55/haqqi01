@@ -1,5 +1,5 @@
 import {periods} from './planner.js'
-import {mount,add,row,box,btn,form,id,pick,fmt,excel} from './inti.js'
+import {mount,add,row,box,btn,form,id,pick,fmt} from './inti.js'
 const initial=[
  'Perasaan hari ini',
  'Hal yang disyukuri',
@@ -93,6 +93,5 @@ export function render(ctx){
   const h=box(root,'Riwayat '+d.slice(0,7)+' · '+history.filter(x=>x.id.startsWith(d.slice(0,7))).length+' hari')
   const bar=row(h)
   for(const x of history.filter(x=>x.id.startsWith(d.slice(0,7))))btn(bar,fmt(x.id),()=>go(x.id),x.id===d?'primary':'')
-  if(history.length)excel(h,'Jurnal-'+year,[['Tanggal','Kolom','Isi','Catatan'],...history.flatMap(x=>(x.answers.length?x.answers:[{}]).map((q,i)=>[x.id,q.name||'',q.answer||'',i?'':x.note]))])
  })
 }

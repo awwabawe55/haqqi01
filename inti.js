@@ -73,18 +73,6 @@ export const id=()=>crypto.randomUUID()
 export const rp=n=>'Rp'+n.toLocaleString('id-ID')
 export const sum=(a,fn)=>a.reduce((s,x)=>s+fn(x),0)
 export const fmt=d=>new Date(d+'T12:00Z').toLocaleDateString('id-ID',{weekday:'short',day:'numeric',month:'short',year:'numeric',timeZone:'Asia/Jakarta'})
-// Alias untuk modul HAQQI 4.0 yang masih mengimpor nama lama.
-export { excel as csv }
-export function excel(p,file,rows){
- const b=btn(p,'Unduh Excel (.xlsx)',async()=>{
-  b.disabled=true
-  try{
-   const {download}=await import('./ekspor.js?v=4')
-   download({[file.slice(0,31)]:rows},file)
-  }catch(err){alert('Ekspor gagal. '+err.message)}
-  finally{b.disabled=false}
- })
-}
 export function pick(p,type,value,fn,max){
  const i=add(p,'input');i.type=type;i.value=value;i.setAttribute('aria-label','Pilih periode')
  if(max)i.max=max

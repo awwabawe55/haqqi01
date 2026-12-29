@@ -172,7 +172,7 @@ import('./'+key+'.js?v=4').then(m=>{
  const archive=document.createElement('button')
  archive.type='button';archive.id='archiveAction'
  archive.style.cssText='margin:12px 0;font-size:13px'
- archive.textContent=key==='kalender'?'Arsip Excel':'Arsip Excel & reset'
+ archive.textContent='Arsip Excel'
  archive.onclick=async()=>{
   if(!window.dispatchEvent(new Event('haqqi-leave',{cancelable:true})))return
   archive.disabled=true
@@ -182,7 +182,8 @@ import('./'+key+'.js?v=4').then(m=>{
   }catch(e){alert('Gagal membuka arsip. '+e.message)}
   finally{archive.disabled=false}
  }
- el('panel').append(archive)
+ if(key==='tasbih')ctx.archiveButton=archive
+ else el('panel').append(archive)
  const detach=attachHistory(ctx,key)
  const cleanup=m.render(ctx)
  stop=()=>{detach?.();cleanup?.()}

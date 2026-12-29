@@ -1,5 +1,5 @@
-import {add,table,btn} from './inti.js'
-import {months,download} from './planner.js'
+import {add,table} from './inti.js'
+import {months} from './planner.js'
 
 export function annual(root,state,year,title,columns,read){
  const panel=add(root,'details','','hbox')
@@ -11,7 +11,6 @@ export function annual(root,state,year,title,columns,read){
   const total=['Total',...columns.map((_,i)=>rows.reduce((n,r)=>n+r[i+1],0))]
   const heads=['Bulan',...columns]
   table(panel,heads,[...rows,total])
-  btn(panel,'Unduh rekap Excel',()=>download({Rekap:[heads,...rows,total]},'Rekap-'+title+'-'+year))
   built=true
  }
  panel.ontoggle=()=>{

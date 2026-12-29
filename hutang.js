@@ -1,4 +1,4 @@
-import {add,btn,box,row,metrics,form,csv,id,rp,sum} from './inti.js'
+import {add,btn,box,row,metrics,form,id,rp,sum} from './inti.js'
 
 export const paid=x=>sum(Object.values(x.pays||{}),p=>p.amount)
 export const remaining=x=>x.amount-paid(x)
@@ -55,7 +55,6 @@ export function debts(ctx,{root,data,state,redraw,ref,ws,available,label}){
    btn(r,'Edit',()=>pay(x,key,p));btn(r,'Hapus',()=>erase(key))
   }
  }
- csv(root,state.kind+'-'+bookName.slice(0,18).replace(/[^a-zA-Z0-9 -]/g,'_'),[['Nama','Tanggal','Jatuh tempo','Awal','Dibayar','Sisa'],...rows.map(x=>[x.name,x.date,x.due,x.amount,paid(x),remaining(x)])])
  }
  function pay(x,key,p={}){
   form((x.kind==='Hutang'?'Bayar hutang · ':'Terima piutang · ')+x.name,[

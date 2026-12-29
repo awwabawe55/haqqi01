@@ -81,7 +81,6 @@ export function render(ctx){
  btn(actions,'＋ Catat kilometer',()=>record(reading),'primary')
  if(latest)add(actions,'small','Diperbarui '+fmt(latest.date))
  else add(root,'p','Masukkan angka odometer saat ini, lalu isi tanggal dan kilometer saat terakhir servis atau ganti oli.')
- const reports=[]
  kinds.forEach((kind,i)=>{
   const last=logs.filter(x=>x.kind===kind).at(-1)
   const s=status(last,current,bike['km'+i],bike['mo'+i],today)
@@ -93,7 +92,6 @@ export function render(ctx){
    for(const line of s.lines)add(card,'p',line)
   }
   btn(card,last?'＋ Catat perawatan':'Isi riwayat terakhir',()=>record(kind))
-  reports.push([kind,last?.date,last?.km,s.used,last&&bike['km'+i]?last.km+bike['km'+i]:'',last&&bike['mo'+i]?plusMonths(last.date,bike['mo'+i]):'',s.label])
  })
  if(!logs.length)return
  const years=[...new Set([today,...logs.map(x=>x.date)].map(x=>x.slice(0,4)))].sort().reverse()
@@ -110,14 +108,6 @@ export function render(ctx){
  const span=periods(hist,state,ctx,redraw,['Semua','Bulanan'])
  const shown=logs.filter(x=>!span||span.includes(x.date))
  if(!shown.length)add(hist,'p','Belum ada catatan bulan ini.')
- const entries=logs.map((x,i)=>[x.date,x.kind,x.km,i?x.km-logs[i-1].km:'',x.note]).filter(x=>!span||span.includes(x[0]))
- btn(hist,'Unduh Excel (.xlsx)',async()=>{
-  try{
-   const {download}=await import('./ekspor.js?v=4')
-   download({'Jadwal':[['Motor',bike.name],['Tanggal laporan',today],['Odometer terakhir',current],['Jenis','Tanggal terakhir','Km terakhir','Selisih km','Target km','Target tanggal','Status'],...reports],
-    'Riwayat':[['Tanggal','Jenis','Odometer (km)','Selisih (km)','Catatan'],...entries]},'Motor-'+bike.name.replace(/[^a-zA-Z0-9-]/g,'_'))
-  }catch(e){alert('Ekspor gagal. '+e.message)}
- })
  for(const x of shown.slice().reverse()){
   const r=row(hist);add(r,'span',fmt(x.date)+' · '+x.kind+' · '+km(x.km))
   btn(r,'Edit',()=>record(x.kind,x));del(r,'motorLog',x.id,'Hapus catatan ini dan hitung ulang jadwal?')

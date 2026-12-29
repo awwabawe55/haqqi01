@@ -1,4 +1,4 @@
-import {mount,add,btn,box,row,metrics,pick,fmt,form,csv,id} from './inti.js'
+import {mount,add,btn,box,row,metrics,pick,fmt,form,id} from './inti.js'
 export const days=['Ahad','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu']
 export function due(x,d){
  const weekday=new Date(d+'T12:00Z').getUTCDay()
@@ -53,9 +53,5 @@ export function list(ctx,k,defaults){
    const total=dates.filter(v=>byDate.get(v)?.[x.id]).length
    if(total||dates.some(v=>due(x,v)))add(recap,'p',x.group+' · '+x.name+' — '+total+' kali')
   }
-  csv(root,k+'-'+m,[['Kelompok','Nama',...dates,'Selesai'],...all.map(x=>{
-   const values=dates.map(v=>byDate.get(v)?.[x.id]?1:due(x,v)&&v<=ctx.date()?0:'')
-   return [x.group,x.name,...values,values.filter(Boolean).length]
-  })])
  })
 }

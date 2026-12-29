@@ -29,7 +29,7 @@ const css=`
 .hqedit::backdrop{background:#082c2580}.hqedit input,.hqedit select{width:100%;display:block;margin:5px 0 12px;padding:10px;border:1px solid #d5e2dc;border-radius:10px;font:inherit}
 `
 export function setup({el}){el('add').onclick=null}
-export function render({el,msg,day,user,db,F,date,now,active}){
+export function render({el,msg,day,user,db,F,date,now,active,archiveButton}){
  const root=el('list'),collection=F.collection(db,'users',user.uid,'tasbih')
  let d=date(),month=d.slice(0,7),year=d.slice(0,4),selected='',drawer='',loaded=false,error=''
  const rec={date:d,mode:'Bulanan'}
@@ -90,31 +90,19 @@ export function render({el,msg,day,user,db,F,date,now,active}){
   const wrap=element(root,'div','','hqscroll'),table=element(wrap,'table','','hqt')
   const head=element(table,'tr')
   for(const label of [annual?'Bulan':'Tgl',...docs.map(x=>x.data().nama)])element(head,'th',label)
-  const rows=[[annual?'Bulan':'Tanggal',...docs.map(x=>x.data().nama)]]
   const limit=annual?12:span.length
   for(let i=1;i<=limit;i++){
    const key=annual?prefix+'-'+pad(i):span[i-1]
    const tr=element(table,'tr');element(tr,'td',annual||rec.monthly?pad(i):key.slice(5).split('-').reverse().join('/'))
-   const cells=[key]
    for(const doc of docs){
     const v=doc.data(),n=annual?period(v,key):v[key]||0
-    cells.push(n)
     const td=element(tr,'td')
     if(annual||key>date())td.textContent=key>date().slice(0,key.length)?'–':n
     else button(td,n,()=>setValue(doc,key,queryNumber(v.nama+' · '+key,n),n))
    }
-   rows.push(cells)
   }
-  const total=['Total',...docs.map(x=>{const v=x.data();return annual?period(v,prefix):span.reduce((n,key)=>n+(v[key]||0),0)})];rows.push(total)
+  const total=['Total',...docs.map(x=>{const v=x.data();return annual?period(v,prefix):span.reduce((n,key)=>n+(v[key]||0),0)})]
   const end=element(table,'tr');total.forEach(v=>element(end,'td',v))
-  const saveExcel=button(root,'Unduh Excel (.xlsx) · '+prefix,async()=>{
-   saveExcel.disabled=true
-   try{
-    const {download}=await import('./ekspor.js?v=4')
-    download({Tasbih:rows},'Tasbih-'+prefix)
-   }catch(err){alert('Ekspor gagal. '+err.message)}
-   finally{saveExcel.disabled=false}
-  })
  }
  const styles=css+`
  body{overflow:hidden}
@@ -163,6 +151,7 @@ export function render({el,msg,day,user,db,F,date,now,active}){
    const box=element(root,'article')
    element(box,'h2','Tasbih Digital')
    element(box,'p',error||(!loaded?'Memuat hitungan…':'Tambahkan dzikir pertama Anda.'))
+   if(archiveButton&&loaded)box.append(archiveButton)
    if(loaded&&!error)button(box,'＋ Tambah dzikir',()=>edit())
    return
   }
@@ -172,7 +161,7 @@ export function render({el,msg,day,user,db,F,date,now,active}){
    const span=periods(root,rec,{date},paint,['Harian','Mingguan','Bulanan','Tahunan'],'Bulanan',date())
    view=rec.mode==='Tahunan'?'year':'month'
    month=rec.date.slice(0,7);year=month.slice(0,4)
-   report(span);return
+   report(span);if(archiveButton)root.append(archiveButton);return
   }
   let doc=docs.find(x=>x.id===selected)||docs[0],v=doc.data(),n=v[d]||0,key=d
   selected=doc.id
@@ -222,6 +211,7 @@ export function render({el,msg,day,user,db,F,date,now,active}){
    button(side,'Edit angka',()=>{drawer='';paint();setValue(doc,key,queryNumber(v.nama+' · '+key,n),n)})
    button(side,'Urungkan',()=>{drawer='';paint();const h=history.get(doc.id+'/'+key);if(h&&h[0]===n)setValue(doc,key,h[1],n);else alert('Belum ada perubahan yang bisa diurungkan.')})
    button(side,'Rekap',()=>{drawer='';rec.date=d;rec.mode='Bulanan';view='month';paint()})
+   if(archiveButton)side.append(archiveButton)
    const i=docs.indexOf(doc)
    if(i>0)button(side,'Naik satu urutan',()=>{const items=[...docs];items.splice(i,1);items.splice(i-1,0,doc);const b=F.writeBatch(db);items.forEach((x,j)=>b.update(x.ref,{order:j}));drawer='';b.commit().catch(fail)})
    button(side,'Hapus dzikir',()=>{if(confirm('Hapus '+v.nama+' dan seluruh riwayatnya?')){drawer='';F.deleteDoc(doc.ref).catch(fail)}})

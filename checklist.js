@@ -1,7 +1,7 @@
 import {annual} from './rekap.js'
 import {mount,add,btn,box,row,metrics,form,id,fmt,week} from './inti.js'
 import {items,due,days} from './daftar.js'
-import {calendar,dates,months,download} from './planner.js'
+import {calendar,dates} from './planner.js'
 
 export function matrix(all,marks,m){
  const ds=Array.isArray(m)?m:dates(m)
@@ -15,7 +15,7 @@ export function sheet(all,marks,m){
  return [['Aktivitas','Kategori',...ds,'Selesai','Belum'],...matrix(all,marks,m).map(r=>[r.x.name,r.x.group,...r.cells.map(v=>v??''),r.done,r.left])]
 }
 export const render=ctx=>renderList(ctx,'checklist',[])
-export function renderList(ctx,k,defaults){return mount(ctx,[k,k+'Item','preferensi'],({root,data,state,redraw,save,safe,yearData})=>{
+export function renderList(ctx,k,defaults){return mount(ctx,[k,k+'Item','preferensi'],({root,data,state,redraw,save,safe})=>{
  const d=state.date,m=d.slice(0,7),y=m.slice(0,4),today=ctx.date()
  const top=calendar(root,state,ctx,redraw,true)
  const worship=k==='ibadah',noun=worship?'Ibadah':'Kegiatan'
@@ -216,19 +216,6 @@ export function renderList(ctx,k,defaults){return mount(ctx,[k,k+'Item','prefere
   const list=matrix(all,marks,prefix)
   const done=list.reduce((n,x)=>n+x.done,0),left=list.reduce((n,x)=>n+x.left,0)
   return [done+left,done,left]
- })
- const out=row(root)
- const tag=state.weekly?ds[0]+'_'+ds[6]:m
- btn(out,'Excel '+tag,()=>download({Ceklist:sheet(all,marks,ds)},'Ceklist-'+noun+'-'+tag))
- const annualButton=btn(out,'Excel '+y,async()=>{
-  annualButton.disabled=true
-  try{
-   const full=await yearData(k,y)
-   if(!ctx.active())return
-   const yearMarks=new Map(full.map(x=>[x.id,x]))
-   await download(Object.fromEntries(months.map((name,i)=>[name,sheet(all,yearMarks,y+'-'+String(i+1).padStart(2,'0'))])),'Ceklist-'+noun+'-'+y)
-  }catch(e){alert('Gagal memuat data tahunan. Periksa koneksi dan coba lagi.')}
-  finally{annualButton.disabled=false}
  })
 })}
 

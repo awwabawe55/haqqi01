@@ -138,12 +138,6 @@ export function view({root,state,redraw,ws,all,items,amounts,edit,del,start,go,f
   const between=rows.filter(x=>x.original)
   if(between.length)add(b,'p','Transfer antar buku · Masuk '+rp(sum(between.filter(x=>x.sign===1),x=>x.amount))+' · Keluar '+rp(sum(between.filter(x=>x.sign===-1),x=>x.amount)))
   const summary=report(rows)
-  btn(row(b),'Unduh Excel',async()=>{
-   try{
-    const {download}=await import('./ekspor.js?v=4')
-    download({Buku:[['Buku','Mulai','Sampai'],[state.bookName,from,to]],Transaksi:financeRows(rows),Kategori:summary},'Keuangan-'+state.bookName.replace(/[^a-zA-Z0-9 -]/g,'_')+'-'+from+'_'+to)
-   }catch(e){alert('Unduhan gagal. '+e.message)}
-  })
   if(!rows.length)add(body,'p','Tidak ada transaksi yang cocok.')
   if(state.tab===0){
    for(const kind of groups){

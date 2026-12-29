@@ -30,12 +30,6 @@ export function render(ctx){
    add(box(root,'Mulai dari satu target'),'p','Misalnya, membaca 12 buku tahun ini. Isi jumlah 12 dan satuan buku.')
    return
   }
-  btn(tools,span?'Unduh pilihan (.xlsx)':'Unduh semua (.xlsx)',async()=>{
-   try{
-    const {download}=await import('./ekspor.js?v=4')
-    download({Target:[['Target','Jumlah','Satuan','Capaian','Tenggat','Status','Langkah berikutnya'],...list.map(x=>[x.name,x.goal,x.unit,x.done,x.due,status(x),x.next])]},'Target')
-   }catch(e){alert('Unduhan gagal. '+e.message)}
-  })
   const filters=row(root)
   state.filter??=0
   ;['Semua','Belum selesai','Tercapai'].forEach((label,i)=>btn(filters,label,()=>{state.filter=i;redraw()},state.filter===i?'primary':''))

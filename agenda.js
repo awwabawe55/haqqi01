@@ -1,5 +1,5 @@
 import {periods} from './planner.js'
-import {mount,add,btn,row,box,form,id,fmt,excel} from './inti.js'
+import {mount,add,btn,row,box,form,id,fmt} from './inti.js'
 const repeats=['Sekali','Mingguan','Bulanan','Tahunan']
 const day=d=>Date.parse(d+'T00:00Z')/86400000
 export const distance=(d,from)=>day(d)-day(from)
@@ -74,7 +74,5 @@ export function render(ctx){
    btn(actions,'Edit',()=>editor(save,today,x))
    del(actions,'agenda',x.id,x.repeat==='Sekali'?'Hapus agenda ini?':'Hapus seluruh rangkaian agenda ini?')
   }
-  if(span&&list.length)excel(root,"Agenda-"+span[0],[["Agenda","Tanggal","Jam","Kategori","Ulangi","Catatan"],...list.map(x=>[x.name,x.show,x.time,x.category,x.repeat,x.note])])
-  else if(!span&&data.agenda.length)excel(root,'Agenda',[['Agenda','Mulai','Jam','Kategori','Ulangi','Berikutnya','Catatan'],...data.agenda.map(x=>[x.name,x.date,x.time,x.category,x.repeat,next(x,today)||'',x.note])])
  })
 }

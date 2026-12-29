@@ -218,7 +218,7 @@ export function openArchive(ctx,key,menus){
  dlg.oncancel=e=>{if(busy)e.preventDefault()}
  dlg.onclose=()=>dlg.remove()
  const header=row(dlg)
- add(header,'h2','Arsip Excel & reset').style.flex=1
+ add(header,'h2','Arsip Excel').style.flex=1
  const close=btn(header,'Tutup',()=>dlg.close())
  const picker=add(add(dlg,'label','Menu'),'select')
  for(const m of menus)if(sources[m.key])add(picker,'option',m.title).value=m.key
@@ -255,7 +255,7 @@ export function openArchive(ctx,key,menus){
    const file=makeExcel(out)
    status.textContent=title+' · '+(y||'Semua tahun')+' · '+Object.values(out).reduce((n,r)=>n+r.length-1,0)+' baris Excel'
    const actions=row(body)
-   btn(actions,'Unduh Excel (.xlsx)',()=>download(file,name+'.xlsx'),'primary')
+   btn(actions,'Simpan file .xlsx',()=>download(file,name+'.xlsx'),'primary')
    if(!plan.length){
     if(!['kalender','semua'].includes(menu))add(body,'p','Tidak ada riwayat yang bisa direset untuk periode ini.')
     return
