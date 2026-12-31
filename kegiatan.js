@@ -12,11 +12,42 @@ const order=(a,b)=>a.date.localeCompare(b.date)||(a.start||'99').localeCompare(b
 export function yearSheets(rows,year){
  return Object.fromEntries(months.map((name,i)=>[name,[taskHeaders,...rows.filter(x=>x.date.startsWith(year+'-'+String(i+1).padStart(2,'0'))).sort(order).map(taskRow)]]))
 }
-export function render(ctx){return mount(ctx,['kegiatan'],({root,data,state,redraw,save,del,safe})=>{
+export function render(ctx){
+ let pending=[],off,failed=false,token=0
+ function detach(){
+  token++
+  off?.()
+  off=null;pending=[];failed=false
+ }
+ function watch(enabled,redraw){
+  const {F,db,user}=ctx
+  if(!enabled){if(off)detach();return}
+  if(off||!F.query)return
+  const generation=++token,col=F.collection(db,'users',user.uid,'kegiatan')
+  // Satu filter status agar tidak memerlukan indeks gabungan.
+  const q=F.query(col,F.where('status','in',['Belum mulai','Dalam proses','Belum selesai']))
+  function update(list,error){
+   if(token!==generation||!ctx.active())return
+   pending=list;failed=error
+   queueMicrotask(()=>{if(token===generation&&ctx.active())redraw()})
+  }
+  off=F.onSnapshot(q,s=>update(s.docs.map(doc=>({...doc.data(),id:doc.id})),false),
+   ()=>update([],true),col.path?col.path+'@!pending':undefined)
+ }
+ const stop=mount(ctx,['kegiatan'],({root,data,state,redraw,save,del,safe})=>{
  const d=state.date,m=d.slice(0,7),y=m.slice(0,4),today=ctx.date()
  const top=calendar(root,state,ctx,redraw)
  const span=state.weekly?week(d):null
  const rows=data.kegiatan.filter(x=>span?span.includes(x.date):state.monthly?x.date.startsWith(m):x.date===d).sort(order)
+ const current=d===today&&!state.monthly&&!state.weekly
+ watch(current,redraw)
+ const earlier=[]
+ if(current){
+  const candidates=new Map(pending.map(x=>[x.id,x]))
+  for(const x of data.kegiatan)candidates.set(x.id,x)
+  for(const x of candidates.values())if(x.date&&x.date<today&&!finished(x))earlier.push(x)
+  earlier.sort(order)
+ }
  function edit(x={}){
   form(x.id?'Edit aktivitas':'Tambah aktivitas',[
    ['date','Tanggal rencana','date',x.date||(state.monthly&&today.startsWith(m)?today:d)],
@@ -28,7 +59,7 @@ export function render(ctx){return mount(ctx,['kegiatan'],({root,data,state,redr
   ],v=>{
    v.minutes=minutes(v.start,v.end)
    v.created=x.created||Date.now()
-   state.date=v.date;state.filter='Semua';state.cat=''
+   state.date=current&&x.date<today?today:v.date;state.filter='Semua';state.cat=''
    const write=save('kegiatan',x.id||id(),v,true)
    if(!v.date.startsWith(m)||span&&!span.includes(v.date))redraw()
    return write
@@ -51,12 +82,24 @@ export function render(ctx){return mount(ctx,['kegiatan'],({root,data,state,redr
   s.onchange=()=>{state[key]=s.value;redraw()}
  }
  const key=x=>(x.category||'').trim().toLowerCase()||'-'
- const cats=new Map(rows.map(x=>[key(x),(x.category||'').trim()||'Tanpa kategori']))
+ const cats=new Map(earlier.concat(rows).map(x=>[key(x),(x.category||'').trim()||'Tanpa kategori']))
  if(!cats.has(state.cat))state.cat=''
  select('filter','Status',['Semua','Belum mulai','Dalam proses','Belum selesai','Selesai'].map(v=>[v,v]))
  select('cat','Kategori',[['','Semua kategori'],...[...cats].sort((a,b)=>a[1].localeCompare(b[1],'id'))])
- const visible=rows.filter(x=>(!state.cat||key(x)===state.cat)&&(!state.filter||state.filter==='Semua'||(x.status||'Belum selesai')===state.filter))
- if(!visible.length)add(root,'p','Tidak ada aktivitas pada pilihan ini.')
+ const matches=x=>(!state.cat||key(x)===state.cat)&&(!state.filter||state.filter==='Semua'||(x.status||'Belum selesai')===state.filter)
+ const visible=rows.filter(matches),late=earlier.filter(matches)
+ if(failed){
+  const warning=row(root)
+  add(warning,'small','Kegiatan tertunda mungkin belum lengkap.')
+  btn(warning,'Coba lagi',()=>{detach();redraw()})
+ }
+ if(late.length){
+  const pendingBlock=add(root,'div','','taskSet')
+  add(pendingBlock,'h4','Kegiatan Tertunda · '+late.length)
+  for(const x of late)entry(pendingBlock,x,true)
+  add(root,'h3','Kegiatan hari ini')
+ }
+ if(!visible.length)add(root,'p',late.length?'Tidak ada kegiatan hari ini yang sesuai filter.':'Tidak ada aktivitas pada pilihan ini.')
  add(root,'style',`
  #list .taskSet{background:white;border:1px solid #dceae1;border-radius:12px;overflow:hidden;margin:6px 0;overflow-wrap:anywhere}
  #list .taskSet h4{font-size:13px;color:#075441;background:#e7f5ee;margin:0;padding:6px 11px}
@@ -77,19 +120,22 @@ export function render(ctx){return mount(ctx,['kegiatan'],({root,data,state,redr
  for(const [k,group] of grouped){
   const block=add(root,'div','','taskSet')
   add(block,'h4',cats.get(k)+' · '+group.filter(finished).length+'/'+group.length+' selesai')
-  for(const x of group){
+  for(const x of group)entry(block,x)
+ }
+ function entry(block,x,overdue=false){
    const r=add(block,'div','','taskEntry'),lab=add(r,'label'),check=add(lab,'input'),b=add(lab,'span')
    check.type='checkbox';check.checked=finished(x)
    check.onchange=()=>safe(()=>save('kegiatan',x.id,check.checked?{status:'Selesai',previous:x.status||'Belum selesai'}:{status:x.previous||'Belum selesai'},true))
    add(b,'b',x.name)
    btn(r,'Edit',()=>edit(x));del(r,'kegiatan',x.id)
   const time=x.start&&x.end?x.start+' – '+x.end+(x.end<x.start?' (+1 hari)':'')+' · '+duration(x.minutes||0):x.start?'Mulai '+x.start:x.end?'Selesai '+x.end:''
-  add(b,'small',[(state.monthly||state.weekly)&&fmt(x.date),x.priority&&'Prioritas '+x.priority,x.status||'Belum selesai',time].filter(Boolean).join(' · '))
+  add(b,'small',[overdue?'Rencana '+fmt(x.date):(state.monthly||state.weekly)&&fmt(x.date),overdue&&cats.get(key(x)),x.priority&&'Prioritas '+x.priority,x.status||'Belum selesai',time].filter(Boolean).join(' · '))
   if(x.note)add(b,'p',x.note).style.whiteSpace='pre-wrap'
- }
  }
  annual(root,state,y,'Kegiatan',['Tugas','Selesai','Belum tuntas','Menit'],prefix=>{
   const selected=data.kegiatan.filter(x=>x.date.startsWith(prefix)),done=selected.filter(finished).length
   return [selected.length,done,selected.length-done,sum(selected,x=>Number(x.minutes)||0)]
  })
-})}
+})
+ return ()=>{detach();stop()}
+}
