@@ -17,9 +17,12 @@ function linkJuz({hal,juz}){
 }
 // Patokan otomatis dihitung dari bacaan terakhir tanpa membuat entri harian atau XP.
 function opening(base,last,month){
- const hal=base.monthly?.[month]
- if(last.id.slice(0,7)===month||!Number.isInteger(hal)||hal<0||hal>604)return last
- return {id:'awal',month,hal,juz:position(hal)}
+ const year=month.slice(0,4)
+ if(last.id.slice(0,7)===month)return last
+ const override=base.monthly?.[month]
+ const hal=override??(last.id.slice(0,4)!==year?base.yearly?.[year]:null)
+ if(!Number.isInteger(hal)||hal<0||hal>604)return last
+ return {id:'awal',...(override!=null?{month}:{year}),hal,juz:position(hal)}
 }
 function previous(base,all,day){
  return opening(base,all.filter(x=>x.id<day).at(-1)||base,day.slice(0,7))
@@ -142,10 +145,52 @@ export function render(ctx){const back=ctx.el('back')
  const editTarget=()=>form('Atur target ngaji',[
   ['target','Target halaman per hari','number',target,1,604]
  ],v=>save('preferensi','utama',v,true))
- const editBase=()=>form('Posisi awal',[
- ['date','Tanggal mulai','date',base?.date||d,null,all[0]?.id||ctx.date()],
- ['hal','Halaman terakhir selesai dibaca · 0 jika belum mulai','number',base?.hal??0,0,604],['juz','Juz awal (otomatis)','number',1,1,30]
- ],v=>save('ngaji','awal',{...v,juz:position(v.hal)},true),linkJuz)
+ // Simpan hanya koreksi manual. Nilai 0 berbeda dari kolom kosong (otomatis).
+ function editOpening(month=''){
+  const monthly=!!month,initial=month||d.slice(0,4)
+  const firstYear=base?.date?.slice(0,4),today=ctx.date()
+  const years=Array.from({length:+today.slice(0,4)-Number(firstYear||1900)+1},(_,i)=>String(+today.slice(0,4)-i))
+  const fields=[['year','Tahun',years,initial.slice(0,4)]]
+  if(monthly)fields.push(['month','Bulan',months.map((name,i)=>({key:String(i+1).padStart(2,'0'),name})),month.slice(5)])
+  fields.push(['hal','?Halaman terakhir yang sudah dibaca (0–604)','number','',0,604],['juz','?Juz otomatis','number','',1,30])
+  const key=v=>v.year+(monthly?'-'+v.month:'')
+  const rootYear=k=>!monthly&&(!base||k===firstYear)
+  const group=monthly?'monthly':'yearly'
+  const stored=k=>rootYear(k)?base?.hal:base?.[group]?.[k]
+  const valid=k=>!monthly||(k>=base.date.slice(0,7)&&k<=today.slice(0,7))
+  let inputs
+  form(monthly?'Posisi awal bulan':'Posisi awal tahun',fields,v=>{
+   const k=key(v)
+   if(!valid(k))throw Error('Pilih bulan dalam masa pencatatan.')
+   const hal=inputs.hal.value===''?null:v.hal
+   if(rootYear(k)&&hal===null)throw Error('Isi halaman awal. Gunakan 0 jika belum mulai.')
+   if((stored(k)??null)===hal)return
+   const first=all.find(x=>x.id.startsWith(k+'-'))
+   if(first&&hal>first.hal&&hal<604&&(monthly||base.monthly?.[first.id.slice(0,7)]==null)&&
+    !confirm('Halaman awal melebihi bacaan pertama. Hitung sebagai melewati khatam?'))throw Error('Periksa halaman awal.')
+   const patch=rootYear(k)?{date:base?.date||k+'-01-01',hal,juz:position(hal)}:{[group]:{[k]:hal}}
+   return save('ngaji','awal',patch,true)
+  },v=>{
+   inputs=v
+   linkJuz(v)
+   const hint=add(v.juz.parentElement,'small')
+   const refresh=()=>{
+    const k=key({year:v.year.value,month:v.month?.value})
+    v.hal.required=rootYear(k)
+    v.hal.value=String(stored(k)??(rootYear(k)?0:''))
+    v.hal.placeholder=rootYear(k)?'0':'Otomatis'
+    v.hal.oninput()
+    hint.textContent=!valid(k)?'Pilih bulan sejak awal pencatatan hingga bulan ini.':
+     rootYear(k)?'Isi 0 jika belum mulai membaca.':
+     monthly?'Kosongkan halaman untuk mengikuti bacaan terakhir atau patokan tahun.':
+     'Berlaku untuk bacaan pertama tahun ini. Kosongkan untuk melanjutkan bacaan sebelumnya. Pengaturan bulan diutamakan.'
+   }
+   v.year.onchange=refresh
+   if(v.month)v.month.onchange=refresh
+   refresh()
+  })
+ }
+ const editBase=()=>editOpening()
  if(!base){add(root,'p','Isi posisi terakhir sebelum pencatatan pertama. Patokan ini cukup diisi sekali.');const actions=row(root);btn(actions,'Atur posisi awal',editBase,'primary');btn(actions,'Atur target ngaji',editTarget);return}
  const top=row(root)
  pick(top,'date',d,v=>{state.date=v;state.recap=null;redraw()},ctx.date()).min=base.date
@@ -156,7 +201,7 @@ export function render(ctx){const back=ctx.el('back')
  metrics(root,[['Jumlah halaman',cur?.pages||0],['Jumlah juz',display(cur?.juzDiff||0)],['Target '+target+' halaman',Math.round((cur?.pages||0)*100/target)+'%']])
  const b=box(root,'Posisi bacaan')
  const prior=prev===base?[]:[prev]
- table(b,['Posisi',...prior.map(x=>x.month?'Awal bulan':fmt(x.id)),fmt(d)],
+ table(b,['Posisi',...prior.map(x=>x.month?'Awal bulan':x.year?'Awal tahun':fmt(x.id)),fmt(d)],
   ['ayat','surah','juz','hal'].map((k,i)=>[['Ayat','Surah','Juz','Halaman'][i],...prior.map(x=>x[k]??'—'),cur?.[k]??'—']))
  add(b,'p','Perbarui posisi terakhir setiap selesai membaca. Selisih dihitung dari hari tercatat sebelumnya. Setelah halaman 604, lanjutkan dari halaman 1.')
  const a=row(b)
@@ -186,20 +231,12 @@ export function render(ctx){const back=ctx.el('back')
  if(period.mode==='Bulanan'&&month>=(base.date||'').slice(0,7)){
   const openingDay=month+'-01',point=previous(base,all,openingDay)
   const name=months[+month.slice(5)-1]+' '+year
-  const source=point.month?'manual':point===base?'posisi awal':'dari '+fmt(point.id)
+  const source=point.month?'manual':point.year?'awal tahun '+point.year:point===base?'posisi awal':'dari '+fmt(point.id)
   const line=row(summary)
   add(line,'small','Awal '+name+' · Halaman '+point.hal+' · '+source)
-  const first=all.find(x=>x.id.startsWith(month+'-'))
-  function change(hal){
-   if(first&&hal>first.hal&&hal<604&&!confirm('Bacaan pertama bulan ini akan dihitung melewati khatam. Lanjutkan?'))throw Error('Periksa posisi awal bulan.')
-   return save('ngaji','awal',{monthly:{[month]:hal}},true)
-  }
-  btn(line,'Edit awal bulan',()=>form('Awal '+name,[
-   ['hal','Halaman terakhir sebelum bacaan pertama bulan ini (0–604)','number',point.hal,0,604],
-   ['juz','Juz otomatis','number',position(point.hal),1,30]
-  ],v=>change(v.hal),linkJuz))
+  btn(line,'Edit awal bulan',()=>editOpening(month))
   if(point.month)btn(line,'Kembali otomatis',()=>{
-   if(confirm('Gunakan kembali bacaan terakhir sebelum '+name+'?'))safe(()=>change(null))
+   if(confirm('Hapus patokan manual bulan '+name+'?'))safe(()=>save('ngaji','awal',{monthly:{[month]:null}},true))
   })
  }
  const list=all.filter(x=>x.id>=span[0]&&x.id<=span.at(-1))
