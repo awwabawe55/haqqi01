@@ -154,7 +154,7 @@ function xpRows(s,k){
   const id=doc.id,x=doc.data()
   if(k==='jurnal')return {id,note:x.note?.trim()||x.answers?.some(q=>String(q.answer??'').trim())?'1':''}
   if(k==='kegiatan')return {id,date:x.date,status:x.status}
-  if(k==='ngaji')return {id,hal:x.hal}
+  if(k==='ngaji')return id==='awal'?{id,hal:x.hal,monthly:x.monthly}:{id,hal:x.hal}
   if(k==='notes')return {id,ideaStage:x.ideaStage,ideaDate:x.ideaDate,ideaDoneDate:x.ideaDoneDate}
   if(k==='target')return {id,due:x.due,goal:x.goal,done:x.done}
   return {...x,id}

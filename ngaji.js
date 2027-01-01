@@ -15,11 +15,21 @@ function linkJuz({hal,juz}){
  hal.oninput=sync
  sync()
 }
+// Patokan otomatis dihitung dari bacaan terakhir tanpa membuat entri harian atau XP.
+function opening(base,last,month){
+ const hal=base.monthly?.[month]
+ if(last.id.slice(0,7)===month||!Number.isInteger(hal)||hal<0||hal>604)return last
+ return {id:'awal',month,hal,juz:position(hal)}
+}
+function previous(base,all,day){
+ return opening(base,all.filter(x=>x.id<day).at(-1)||base,day.slice(0,7))
+}
 export function calculate(rows){
- let last=rows.find(x=>x.id==='awal')
- if(!last)return []
+ const base=rows.find(x=>x.id==='awal')
+ if(!base)return []
+ let last=base
  return rows.filter(x=>x.id!=='awal').sort((a,b)=>a.id.localeCompare(b.id)).map(x=>{
-  const start=last,wrap=x.hal<start.hal
+  const start=opening(base,last,x.id.slice(0,7)),wrap=x.hal<start.hal
   last={...x,juz:position(x.hal)}
   return {...last,start,pages:x.hal-start.hal+(wrap?604:0),
    juzDiff:progress(x.hal)-progress(start.hal)+(wrap?30:0),
@@ -39,26 +49,87 @@ export function readingKey(s){
  const hi=s.readYear?[ds.at(-1),y+'-12-31'].sort()[1]:ds.at(-1)
  return [lo,hi,...(s.date<lo||s.date>hi?[s.date,s.date]:[])].join('|')
 }
+// Cari mundur dengan rentang tanggal berurutan naik. ID tanggal memakai YYYY-MM-DD.
+// Periksa satu hari dahulu. Perlebar hanya bila kosong, berhenti di catatan pertama.
+function earlier(day,n){
+ const date=new Date(day+'T00:00:00Z')
+ date.setUTCDate(date.getUTCDate()-n)
+ return date.toISOString().slice(0,10)
+}
 export function readingWindow(F,c,key,next,error){
  if(F.hasCollection?.(c))return F.onSnapshot(c,next,error)
  const id=F.documentId(),w=(op,v)=>F.where(id,op,v)
- // Kunci mengikuti rentang masing-masing, bukan gabungan dua periode.
- const parts=key.split('|'),queries=[['!read:base',w('==','awal')],['!read:first',F.orderBy(id),F.limit(1)]]
+ const parts=key.split('|'),ranges=[],active=new Map()
+ let closed=false,running=false,again=false
+ function watch(scope,...args){
+  let entry=active.get(scope)
+  if(!entry){
+   entry={}
+   active.set(scope,entry)
+   entry.stop=F.onSnapshot(F.query(c,...args),s=>{
+    if(closed||active.get(scope)!==entry)return
+    entry.docs=s.docs
+    update()
+   },error,c.path+'@'+scope)
+  }
+  return entry.docs
+ }
+ function update(){
+  if(running){again=true;return}
+  running=true
+  do{
+   again=false
+   collect()
+  }while(again&&!closed)
+  running=false
+ }
+ function collect(){
+  const first=active.get('!read:first')?.docs
+  const base=active.get('!read:base')?.docs
+  if(!first||!base)return
+  const docs=new Map()
+  const include=list=>{for(const doc of list)docs.set(doc.id,doc)}
+  include(base);include(first)
+  let ready=true
+  for(const r of ranges){
+   const inside=active.get(r.a+'|'+r.b)?.docs
+   const after=active.get('!read:after:'+r.b)?.docs
+   if(!inside||!after)ready=false
+   else{include(inside);include(after)}
+   let end=r.a,depth=0
+   do{
+    const start=earlier(end,[1,7,31,90][depth]||366)
+    const scope='!read:before:'+end+':'+start
+    r.scopes[depth++]=scope
+    const prior=watch(scope,w('>=',start),w('<',end),F.orderBy(id))
+    if(!prior){ready=false;break}
+    if(prior.length){include([prior.at(-1)]);break}
+    end=start
+   }while(first[0]?.id<end)
+   // Setelah pengisian tanggal yang lebih dekat, lepas rentang lama.
+   r.scopes.length=depth
+  }
+  const keep=new Set(ranges.flatMap(r=>r.scopes))
+  for(const [scope,entry] of active){
+   if(scope.startsWith('!read:before:')&&!keep.has(scope)){
+    active.delete(scope)
+    entry.stop?.()
+   }
+  }
+  if(ready&&!again)next({docs:[...docs.values()]})
+ }
+ running=true
  for(let i=0;i<parts.length;i+=2){
   const a=parts[i],b=parts[i+1]
-  queries.push([a+'|'+b,w('>=',a),w('<=',b)],
-   ['!read:before:'+a,w('<',a),F.orderBy(id,'desc'),F.limit(1)],
-   ['!read:after:'+b,w('>',b),w('<','awal'),F.orderBy(id),F.limit(1)])
+  ranges.push({a,b,scopes:[]})
+  watch(a+'|'+b,w('>=',a),w('<=',b))
+  watch('!read:after:'+b,w('>',b),w('<','awal'),F.orderBy(id),F.limit(1))
  }
- const snaps=new Map()
- const stops=queries.map(([scope,...args],i)=>F.onSnapshot(F.query(c,...args),s=>{
-  snaps.set(i,s)
-  if(snaps.size!==queries.length)return
-  const docs=new Map()
-  for(const snap of snaps.values())for(const d of snap.docs)docs.set(d.id,d)
-  next({docs:[...docs.values()]})
- },error,c.path+'@'+scope))
- return ()=>stops.forEach(stop=>stop())
+ watch('!read:base',w('==','awal'))
+ watch('!read:first',F.orderBy(id),F.limit(1))
+ running=false
+ update()
+ return ()=>{closed=true;for(const entry of active.values())entry.stop();active.clear()}
 }
 export function render(ctx){const back=ctx.el('back')
  const stop=mount(ctx.F.limit?{...ctx,windowKey:readingKey,windowListen:readingWindow}:ctx,['ngaji','preferensi'],({root,data,state,redraw,save,del,remove,safe})=>{
@@ -66,7 +137,7 @@ export function render(ctx){const back=ctx.el('back')
   state.readings={source:data.ngaji,base:data.ngaji.find(x=>x.id==='awal'),all:calculate(data.ngaji)}
  }
  const {base,all}=state.readings
- const d=state.date,cur=all.find(x=>x.id===d),prev=all.filter(x=>x.id<d).at(-1)||base
+ const d=state.date,cur=all.find(x=>x.id===d),prev=base&&previous(base,all,d)
  const target=data.preferensi.find(x=>x.id==='utama')?.target||20
  const editTarget=()=>form('Atur target ngaji',[
   ['target','Target halaman per hari','number',target,1,604]
@@ -74,7 +145,7 @@ export function render(ctx){const back=ctx.el('back')
  const editBase=()=>form('Posisi awal',[
  ['date','Tanggal mulai','date',base?.date||d,null,all[0]?.id||ctx.date()],
  ['hal','Halaman terakhir selesai dibaca · 0 jika belum mulai','number',base?.hal??0,0,604],['juz','Juz awal (otomatis)','number',1,1,30]
- ],v=>save('ngaji','awal',{...v,juz:position(v.hal)}),linkJuz)
+ ],v=>save('ngaji','awal',{...v,juz:position(v.hal)},true),linkJuz)
  if(!base){add(root,'p','Isi posisi terakhir sebelum pencatatan pertama. Patokan ini cukup diisi sekali.');const actions=row(root);btn(actions,'Atur posisi awal',editBase,'primary');btn(actions,'Atur target ngaji',editTarget);return}
  const top=row(root)
  pick(top,'date',d,v=>{state.date=v;state.recap=null;redraw()},ctx.date()).min=base.date
@@ -84,13 +155,13 @@ export function render(ctx){const back=ctx.el('back')
  if(d<base.date){add(root,'p','Pencatatan dimulai '+fmt(base.date));return}
  metrics(root,[['Jumlah halaman',cur?.pages||0],['Jumlah juz',display(cur?.juzDiff||0)],['Target '+target+' halaman',Math.round((cur?.pages||0)*100/target)+'%']])
  const b=box(root,'Posisi bacaan')
- const previous=prev===base?[]:[prev]
- table(b,['Posisi',...previous.map(x=>fmt(x.id)),fmt(d)],
-  ['ayat','surah','juz','hal'].map((k,i)=>[['Ayat','Surah','Juz','Halaman'][i],...previous.map(x=>x[k]??'—'),cur?.[k]??'—']))
+ const prior=prev===base?[]:[prev]
+ table(b,['Posisi',...prior.map(x=>x.month?'Awal bulan':fmt(x.id)),fmt(d)],
+  ['ayat','surah','juz','hal'].map((k,i)=>[['Ayat','Surah','Juz','Halaman'][i],...prior.map(x=>x[k]??'—'),cur?.[k]??'—']))
  add(b,'p','Perbarui posisi terakhir setiap selesai membaca. Selisih dihitung dari hari tercatat sebelumnya. Setelah halaman 604, lanjutkan dari halaman 1.')
  const a=row(b)
  function storeDay(d,cur,v){
- const prev=cur?.start||all.filter(x=>x.id<d).at(-1)||base
+ const prev=cur?.start||previous(base,all,d)
   v.ayat=v.ayat||''
   v.juz=position(v.hal)
   if(v.hal!==cur?.hal&&v.hal<prev.hal&&prev.hal<604&&!confirm('Halaman lebih kecil dari sebelumnya. Hitung sebagai melewati khatam?'))throw Error('Silakan periksa halaman.')
@@ -112,6 +183,25 @@ export function render(ctx){const back=ctx.el('back')
  const period=state.recap??={date:d,mode:state.ngMode||'Bulanan'}
  const span=periods(summary,period,ctx,()=>{state.ngMode=period.mode;redraw()},undefined,'Bulanan',ctx.date())
  const month=period.date.slice(0,7),year=month.slice(0,4)
+ if(period.mode==='Bulanan'&&month>=(base.date||'').slice(0,7)){
+  const openingDay=month+'-01',point=previous(base,all,openingDay)
+  const name=months[+month.slice(5)-1]+' '+year
+  const source=point.month?'manual':point===base?'posisi awal':'dari '+fmt(point.id)
+  const line=row(summary)
+  add(line,'small','Awal '+name+' · Halaman '+point.hal+' · '+source)
+  const first=all.find(x=>x.id.startsWith(month+'-'))
+  function change(hal){
+   if(first&&hal>first.hal&&hal<604&&!confirm('Bacaan pertama bulan ini akan dihitung melewati khatam. Lanjutkan?'))throw Error('Periksa posisi awal bulan.')
+   return save('ngaji','awal',{monthly:{[month]:hal}},true)
+  }
+  btn(line,'Edit awal bulan',()=>form('Awal '+name,[
+   ['hal','Halaman terakhir sebelum bacaan pertama bulan ini (0–604)','number',point.hal,0,604],
+   ['juz','Juz otomatis','number',position(point.hal),1,30]
+  ],v=>change(v.hal),linkJuz))
+  if(point.month)btn(line,'Kembali otomatis',()=>{
+   if(confirm('Gunakan kembali bacaan terakhir sebelum '+name+'?'))safe(()=>change(null))
+  })
+ }
  const list=all.filter(x=>x.id>=span[0]&&x.id<=span.at(-1))
  const [count,pages,juz,khatam]=totals(list)
  add(summary,'h3',pages+' halaman · '+display(juz)+' juz · '+khatam+' khatam')
