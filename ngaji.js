@@ -2,13 +2,8 @@ import {periods,dates,months} from './planner.js'
 import {mount,add,btn,box,row,metrics,pick,fmt,form,table,sum,week} from './inti.js'
 // Halaman pertama tiap juz, diikuti batas akhir eksklusif.
 const starts=[1,...Array.from({length:29},(_,i)=>(i+1)*20+2),605]
-export const position=h=>Math.max(1,starts.findIndex(n=>n>h))
-function progress(h){
- const i=position(h)-1
- return i+(h-starts[i]+1)/(starts[i+1]-starts[i])
-}
-const round=n=>Math.round(n*1000)/1000
-const display=n=>round(n).toLocaleString('id-ID',{maximumFractionDigits:3})
+// Halaman 0 berarti belum mulai. Sesudah 604, juz 30 berlanjut ke juz 1.
+export const position=h=>h===0?0:Math.max(1,starts.findIndex(n=>n>h))
 function linkJuz({hal,juz}){
  const sync=()=>{juz.value=hal.value!==''&&hal.validity.valid?position(+hal.value):''}
  juz.readOnly=true
@@ -35,12 +30,12 @@ export function calculate(rows){
   const start=opening(base,last,x.id.slice(0,7)),wrap=x.hal<start.hal
   last={...x,juz:position(x.hal)}
   return {...last,start,pages:x.hal-start.hal+(wrap?604:0),
-   juzDiff:progress(x.hal)-progress(start.hal)+(wrap?30:0),
+   juzDiff:last.juz-position(start.hal)+(wrap?30:0),
    khatam:Number(start.hal!==604&&(wrap||x.hal===604))}
  })
 }
 export function totals(list){
- return [list.length,sum(list,x=>x.pages),round(sum(list,x=>x.juzDiff)),sum(list,x=>x.khatam)]
+ return [list.length,sum(list,x=>x.pages),sum(list,x=>x.juzDiff),sum(list,x=>x.khatam)]
 }
 // Sertakan batas bacaan di luar periode untuk selisih dan validasi edit.
 export function readingKey(s){
@@ -151,7 +146,7 @@ export function render(ctx){const back=ctx.el('back')
   const firstYear=base?.date?.slice(0,4),today=ctx.date()
   const fields=[['year','Tahun','text',initial.slice(0,4)]]
   if(monthly)fields.push(['month','Bulan',months.map((name,i)=>({key:String(i+1).padStart(2,'0'),name})),month.slice(5)])
-  fields.push(['hal','?Halaman terakhir yang sudah dibaca (0–604)','number','',0,604],['juz','?Juz otomatis','number','',1,30])
+  fields.push(['hal','?Halaman terakhir yang sudah dibaca (0–604)','number','',0,604],['juz','?Juz otomatis','number','',0,30])
   const key=v=>v.year+(monthly?'-'+v.month:'')
   const rootYear=k=>!monthly&&(!base||k===firstYear)
   const group=monthly?'monthly':'yearly'
@@ -214,12 +209,12 @@ export function render(ctx){const back=ctx.el('back')
  btn(top,'Posisi awal',editBase)
  btn(top,'Atur target ngaji',editTarget)
  if(d<base.date){add(root,'p','Pencatatan dimulai '+fmt(base.date));return}
- metrics(root,[['Jumlah halaman',cur?.pages||0],['Jumlah juz',display(cur?.juzDiff||0)],['Target '+target+' halaman',Math.round((cur?.pages||0)*100/target)+'%']])
+ metrics(root,[['Jumlah halaman',cur?.pages||0],['Jumlah juz',cur?.juzDiff||0],['Target '+target+' halaman',Math.round((cur?.pages||0)*100/target)+'%']])
  const b=box(root,'Posisi bacaan')
  const prior=prev===base?[]:[prev]
  table(b,['Posisi',...prior.map(x=>x.month?'Awal bulan':x.year?'Awal tahun':fmt(x.id)),fmt(d)],
   ['ayat','surah','juz','hal'].map((k,i)=>[['Ayat','Surah','Juz','Halaman'][i],...prior.map(x=>x[k]??'—'),cur?.[k]??'—']))
- add(b,'p','Perbarui posisi terakhir setiap selesai membaca. Selisih dihitung dari hari tercatat sebelumnya. Setelah halaman 604, lanjutkan dari halaman 1.')
+ add(b,'p','Jumlah juz dihitung dari selisih nomor juz. Dari juz 30 ke juz 1 dihitung 1. Khatam tercatat saat halaman 604 selesai dibaca.')
  const a=row(b)
  function storeDay(d,cur,v){
  const prev=cur?.start||previous(base,all,d)
@@ -257,7 +252,7 @@ export function render(ctx){const back=ctx.el('back')
  }
  const list=all.filter(x=>x.id>=span[0]&&x.id<=span.at(-1))
  const [count,pages,juz,khatam]=totals(list)
- add(summary,'h3',pages+' halaman · '+display(juz)+' juz · '+khatam+' khatam')
+ add(summary,'h3',pages+' halaman · '+juz+' juz · '+khatam+' khatam')
  const full=state.fullReadings||!ctx.F.limit
  add(summary,'small',count+' hari tercatat'+(full?' · '+sum(all,x=>x.khatam)+' khatam seluruhnya':''))
  if(!full)btn(summary,'Hitung total khatam',()=>{state.fullReadings=true;redraw()})
@@ -288,7 +283,7 @@ export function render(ctx){const back=ctx.el('back')
   const x=lookup.get(day),tr=add(t,'tr','',day===today?'ngDay':'')
   const label=fmt(day)
   const dateCell=add(tr,'td')
-  const cells=x?[x.ayat||'-',x.surah||'-',x.juz,x.hal,x.pages,round(x.juzDiff),x.khatam]:Array(7).fill('-')
+  const cells=x?[x.ayat||'-',x.surah||'-',x.juz,x.hal,x.pages,x.juzDiff,x.khatam]:Array(7).fill('-')
   const fields={},draft=state.drafts??=new Map()
   const allowed=day>=base.date&&day<=today
   if(x){
@@ -306,7 +301,7 @@ export function render(ctx){const back=ctx.el('back')
   let tools,foot,commit,cancel
   const cols=cells.map((v,i)=>{
    const td=add(tr,'td'),k=keys[i]
-   if(!allowed||!k){td.textContent=x&&i===5?display(v):v;return td}
+   if(!allowed||!k){td.textContent=v;return td}
    const input=fields[k]=add(td,'input','','ngField')
    input.type=k==='surah'?'text':'number'
    input.placeholder='-'
@@ -358,7 +353,7 @@ export function render(ctx){const back=ctx.el('back')
  const yearly=all.filter(x=>x.id.startsWith(year+'-'))
  const rows=months.map((name,i)=>[name,...totals(yearly.filter(x=>+x.id.slice(5,7)===i+1))])
  rows.push(['Total',...totals(yearly)])
- table(annual,heads,rows.map(r=>r.map((v,i)=>i===3?display(v):v)))
+ table(annual,heads,rows)
 })
  back.hidden=true
  return ()=>{back.hidden=false;stop()}
