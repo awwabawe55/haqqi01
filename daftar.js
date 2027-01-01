@@ -1,4 +1,4 @@
-import {mount,add,btn,box,row,metrics,pick,fmt,form,id} from './inti.js'
+import {mount,add,btn,row,metrics,pick,fmt,form,id} from './inti.js'
 export const days=['Ahad','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu']
 export function due(x,d){
  if((x.start&&d<x.start)||(x.end&&d>=x.end))return false

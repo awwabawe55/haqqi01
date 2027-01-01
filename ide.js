@@ -1,5 +1,54 @@
 import {form,id} from './inti.js'
-// HAQQI · Ide
+// Dua daftar ringkas tetap aktif agar sematan dan simpan offline langsung terlihat.
+// Tambahkan paling banyak satu kueri berdasarkan filter yang dipilih.
+function noteFeed(F,notes,receive,onError){
+ let partial=!!F.limit&&!F.hasCollection?.(notes),closed=false
+ const parts=new Map(),stops=[]
+ let stopFilter,filterKey=''
+ function publish(){
+  if(!parts.has('latest')||!parts.has('pins'))return
+  const docs=new Map()
+  for(const list of parts.values())for(const doc of list)docs.set(doc.id,doc)
+  receive({docs:[...docs.values()]})
+ }
+ function listen(key,...args){
+  return F.onSnapshot(F.query(notes,...args),snap=>{
+   if(closed||!partial||key!=='latest'&&key!=='pins'&&filterKey!==key)return
+   parts.set(key,snap.docs)
+   publish()
+  },onError,notes.path+'@!'+key)
+ }
+ function filter(field,value){
+  if(!partial||closed)return
+  const key=field?'eq:'+JSON.stringify([field,value]):''
+  if(key===filterKey)return
+  stopFilter?.()
+  stopFilter=null
+  parts.delete(filterKey)
+  filterKey=key
+  if(field)stopFilter=listen(key,F.where(field,'==',value))
+  else publish()
+ }
+ function clear(){
+  stopFilter?.()
+  stopFilter=null
+  for(const stop of stops.splice(0))stop()
+  parts.clear()
+ }
+ function all(){
+  if(closed)return
+  partial=false
+  clear()
+  stops.push(F.onSnapshot(notes,receive,onError))
+ }
+ function start(){
+  if(!partial)return all()
+  stops.push(listen('latest',F.orderBy('updated','desc'),F.limit(40)))
+  stops.push(listen('pins',F.where('pinned','==',true)))
+ }
+ return {start,filter,all,get partial(){return partial},stop(){closed=true;clear()}}
+}
+
 export function render({el,msg,user,db,F,historyUI}){
  const root=el('list'), notes=F.collection(db,'users',user.uid,'notes')
  function make(parent,tag,text='',cls=''){
@@ -121,7 +170,7 @@ export function render({el,msg,user,db,F,historyUI}){
  const catFilter=list(filters,'Filter kategori',[],'Semua kategori')
  for(const f of [stageFilter,rankFilter,catFilter])f.onchange=draw
  button(filters,'Reset',()=>{stageFilter.value=rankFilter.value=catFilter.value='';choose('all')})
- const summary=make(overview,'p'),grid=make(overview,'div','','ntGrid')
+ const summary=make(overview,'p')
  const editor=make(root,'article','','ntEdit');editor.hidden=true
  const folder=make(editor,'select')
  folder.setAttribute('aria-label','Folder catatan')
@@ -214,27 +263,41 @@ export function render({el,msg,user,db,F,historyUI}){
  }
  const short=new Intl.DateTimeFormat('id-ID',{day:'numeric',month:'short',year:'numeric',timeZone:'Asia/Jakarta'})
  const format=new Intl.DateTimeFormat('id-ID',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',timeZone:'Asia/Jakarta'})
- let partial=!!F.limit,stop=()=>{},limit=40,lastFilter
+ const feed=noteFeed(F,notes,receive,failed)
+ let limit=40,lastFilter
  const loadAll=button(overview,'Muat semua ide dan catatan',expand)
- loadAll.hidden=!partial
- function expand(){
-  if(!partial||closed)return
-  partial=false;loadAll.hidden=true;loading=true
-  stop()
-  stop=F.onSnapshot(notes,receive,failed)
- }
+ const grid=make(overview,'div','','ntGrid')
  const more=button(overview,'Tampilkan lagi',()=>{limit+=40;draw()})
  more.hidden=true
+ function expand(){
+  if(!feed.partial||closed)return
+  loading=true
+  loadAll.hidden=true
+  summary.textContent='Memuat seluruh riwayat…'
+  feed.all()
+ }
+ function applyFilter(){
+  if(selected==='pinned')feed.filter()
+  else if(selected!=='all')feed.filter('folder',selected)
+  else if(catFilter.value)feed.filter('ideaCategory',catFilter.value)
+  else if(stageFilter.value)feed.filter('ideaStage',stageFilter.value)
+  else if(rankFilter.value)feed.filter('ideaRank',rankFilter.value)
+  else feed.filter()
+ }
  function draw(){
   const q=search.value.trim().toLowerCase()
-  if(partial&&(q||selected!=='all'&&selected!=='pinned'||stageFilter.value||rankFilter.value||catFilter.value))expand()
+  // Pencarian teks tidak menjalankan kueri baru per ketukan.
+  applyFilter()
+  const limited=feed.partial&&selected==='all'&&!stageFilter.value&&!rankFilter.value&&!catFilter.value
+  loadAll.hidden=!feed.partial||!!q&&!limited
+  loadAll.textContent=q?'Cari di seluruh riwayat':'Muat semua ide dan catatan'
   const matches=rows.filter(r=>isNote(r)===plain&&(selected==='all'||(selected==='pinned'?r.pinned:r.folder===selected))&&
    (!stageFilter.value||r.ideaStage===stageFilter.value)&&(!rankFilter.value||r.ideaRank===rankFilter.value)&&
    (!catFilter.value||r.ideaCategory===catFilter.value)&&(!q||[r.title,r.body,r.ideaNext,r.ideaCategory].join(' ').toLowerCase().includes(q)))
   grid.replaceChildren()
   const noun=plain?'catatan':'ide'
   summary.textContent=loading?'Memuat…':!matches.length?(rows.some(r=>isNote(r)===plain)?'Tidak ada '+noun+' yang cocok.':'Belum ada '+noun+'. Ketuk '+addEntry.textContent+' untuk mulai menulis.'):matches.length+' '+noun+' · '+matches.filter(x=>x.pinned).length+' disematkan'
-  if(partial&&!loading&&selected==='all')summary.textContent='Terbaru dan disematkan · '+matches.length+' '+noun
+  if(limited&&!loading)summary.textContent=(q?'Hasil di data terbaru dan sematan':'Terbaru dan disematkan')+' · '+matches.length+' '+noun
   const filter=JSON.stringify([plain,selected,q,stageFilter.value,rankFilter.value,catFilter.value])
   if(lastFilter!==filter){limit=40;lastFilter=filter}
   more.hidden=matches.length<=limit
@@ -267,8 +330,13 @@ export function render({el,msg,user,db,F,historyUI}){
   body.placeholder=plain?'Catatan':'Deskripsi ide'
   for(const field of [title,body])field.setAttribute('aria-label',field.placeholder)
   fill(plain?null:r)
+  current.saved=r?draftKey():null
   status.textContent='Tersimpan otomatis saat Anda menulis.'
   search.value='';body.focus();historyUI?.paint()
+ }
+ function draftKey(){
+  return JSON.stringify([title.value.trim(),body.value,folder.value,...(plain?[]:
+   [stage.value,rank.value,category.value.trim(),created.value,next.value.trim()])])
  }
  function flush(){
   clearTimeout(timer)
@@ -277,6 +345,13 @@ export function render({el,msg,user,db,F,historyUI}){
   if(!title.value.trim()&&!body.value.trim()&&(plain||!next.value.trim())){
    status.textContent=c.exists?'Isi catatan atau pilih Hapus.':'Catatan kosong tidak disimpan.'
    if(!c.exists)c.dirty=false
+   return
+  }
+  const key=draftKey()
+  if(!c.pending&&c.saved===key){
+   c.dirty=false
+   status.textContent='Tersimpan'
+   historyUI?.paint()
    return
   }
   const data={title:title.value.trim(),body:body.value,kind:plain?'note':'idea',updated:Date.now()}
@@ -290,6 +365,7 @@ export function render({el,msg,user,db,F,historyUI}){
   const write=c.exists?F.updateDoc(c.ref,data):F.setDoc(c.ref,{...data,pinned:selected==='pinned'})
   c.exists=true;remove.hidden=false
   write.then(()=>{
+   c.saved=key
    if(current===c&&!c.dirty&&c.pending===1)status.textContent='Tersimpan'
   }).catch(()=>{
    if(current!==c)alert('Catatan gagal disinkronkan. Periksa kembali isi catatan.')
@@ -304,6 +380,12 @@ export function render({el,msg,user,db,F,historyUI}){
  title.oninput=body.oninput=category.oninput=next.oninput=changed
  stage.onchange=rank.onchange=created.onchange=changed
  search.oninput=draw
+ search.onkeydown=e=>{
+  if(e.key==='Enter'&&!e.isComposing&&search.value.trim()&&!loadAll.hidden){
+   e.preventDefault()
+   expand()
+  }
+ }
  function close(){
   clearTimeout(timer);el('back').textContent='';current=null;historyUI?.paint();editor.hidden=true;overview.hidden=false;draw()
  }
@@ -332,7 +414,7 @@ export function render({el,msg,user,db,F,historyUI}){
    if(!current)return
    current.exists=!!v;current.folder=v?.folder||''
    title.value=v?.title||'';body.value=v?.body||''
-   fill(v);options(current.folder);remove.hidden=!v
+   fill(v);options(current.folder);current.saved=v?draftKey():null;remove.hidden=!v
    status.textContent=v?'Tersimpan':'Pembuatan catatan diurungkan.'
   }
  })
@@ -383,22 +465,11 @@ export function render({el,msg,user,db,F,historyUI}){
   if(!current)draw()
  }
  function failed(){
-  if(!closed)msg('Catatan gagal dimuat. Periksa koneksi dan izin Firestore.')
+  if(closed)return
+  loading=false
+  summary.textContent='Data belum lengkap.'
+  msg('Catatan gagal dimuat. Periksa koneksi dan izin Firestore.')
  }
- if(partial){
-  const parts=new Map()
-  const listen=(key,...args)=>F.onSnapshot(F.query(notes,...args),s=>{
-   if(closed||!partial)return
-   parts.set(key,s.docs)
-   if(parts.size===2){
-    const both=new Map()
-    for(const docs of parts.values())for(const d of docs)both.set(d.id,d)
-    receive({docs:[...both.values()]})
-   }
-  },failed,notes.path+'@!'+key)
-  const latest=listen('latest',F.orderBy('updated','desc'),F.limit(40))
-  const pins=listen('pins',F.where('pinned','==',true))
-  stop=()=>{latest();pins()}
- }else stop=F.onSnapshot(notes,receive,failed)
- return ()=>{if(!busy)flush();closed=true;stopFolders();stop();document.querySelector('.hdialog')?.close();el('back').textContent='';el('login').removeEventListener('click',guard,true);clearTimeout(timer);el('back').removeEventListener('click',guard,true);window.removeEventListener('haqqi-leave',protect);window.removeEventListener('beforeunload',leave);document.removeEventListener('visibilitychange',leave)}
+ feed.start()
+ return ()=>{if(!busy)flush();closed=true;stopFolders();feed.stop();document.querySelector('.hdialog')?.close();el('back').textContent='';el('login').removeEventListener('click',guard,true);clearTimeout(timer);el('back').removeEventListener('click',guard,true);window.removeEventListener('haqqi-leave',protect);window.removeEventListener('beforeunload',leave);document.removeEventListener('visibilitychange',leave)}
 }

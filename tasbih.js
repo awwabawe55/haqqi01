@@ -36,7 +36,7 @@ export function render({el,msg,day,user,db,F,date,now,active,archiveButton}){
  const pref='haqqi.tasbih.'+user.uid
  try{selected=localStorage.getItem(pref)||''}catch{}
  function choose(id){selected=id;try{localStorage.setItem(pref,id)}catch{}drawer='';view='day';paint()}
- let docs=[],focus='',view='day',dialog,closed=false
+ let docs=[],view='day',dialog,closed=false
  const history=new Map(),pending=new Map()
  const valid=()=>!closed&&active()
  const fail=()=>{if(valid())alert('Perubahan belum tersimpan. Periksa internet atau muat ulang data terbaru.')}

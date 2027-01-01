@@ -51,5 +51,7 @@ export function session(sdk){
    while(unused.length>10)drop(unused.shift())
   }
  }
- return {api:{...sdk,onSnapshot,sharedRanges:true},clear(){for(const e of cache.values())drop(e)}}
+ // Hanya langganan koleksi utuh, tidak termasuk hasil kueri terbatas.
+ const hasCollection=col=>!!col.path&&cache.has(col.path)
+ return {api:{...sdk,onSnapshot,sharedRanges:true,hasCollection},clear(){for(const e of cache.values())drop(e)}}
 }

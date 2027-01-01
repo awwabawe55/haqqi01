@@ -1,6 +1,5 @@
-import {periods} from './planner.js'
-import {mount,add,btn,row,box,fmt,pick} from './inti.js'
-import {months,dates} from './planner.js'
+import {periods,months} from './planner.js'
+import {mount,add,btn,row,box,fmt} from './inti.js'
 import {next,editor} from './agenda.js'
 export function render(ctx){
  return mount(ctx,['agenda','kegiatan'],({root,data,state,redraw,save})=>{

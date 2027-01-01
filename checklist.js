@@ -33,7 +33,7 @@ export function renderList(ctx,k,defaults){return mount(ctx,[k,k+'Item','prefere
   }
   originalNames=new Map(catalog)
   const stored=data.preferensi.find(x=>x.id==='utama')?.[prefKey]||{}
-  for(const [key,value] of Object.entries(stored)){
+  for(const value of Object.values(stored)){
    if(value.name)catalog.set(value.code,value.name)
    else catalog.delete(value.code)
   }

@@ -319,6 +319,13 @@ function manualPanel(root,top,entries,today,labels,off,p,state,redraw,save,safe,
  add(panel,'small','Poin berlaku lintas bulan. Jika total suatu menu kurang dari 0, yang ditampilkan 0. Sisa potongan tetap masuk perhitungan berikutnya. Poin manual tidak mengubah hitungan hari berturut-turut.')
 }
 
+// Catatan biasa dan ide tanpa status tidak ikut perhitungan XP.
+// Pisahkan kunci kueri agar hasil terbatas tidak dipakai sebagai seluruh catatan.
+export function xpQuery(F,k,col){
+ if(k!=='notes'||!F.where||F.hasCollection?.(col))return
+ return {query:F.query(col,F.where('ideaStage','>','')),scope:col.path+'@!xp-ide'}
+}
+
 // Hanya dua bulan kalender terbaru yang perlu langganan jaringan terus-menerus.
 // Tanggal pemeriksaan dan jumlah dokumen saja yang masuk localStorage.
 const splitXP=new Set(['ibadah','checklist','ngaji','jurnal','kegiatan'])
@@ -379,10 +386,14 @@ export function xpSubscribe(ctx,k,col,state,next,error){
  }
  const reconnect=()=>{if(!check.busy&&expected!==lastOld?.size)listenPast(true)}
  window.addEventListener('online',reconnect)
- listenPast(expected==null||!!state.xpRefresh)
+ // Satu permintaan manual untuk tiap sumber, walau hari berganti saat menu terbuka.
+ const applied=state.xpApplied??=new Map()
+ const force=state.xpRefresh&&applied.get(k)!==state.xpRefresh
+ if(force)applied.set(k,state.xpRefresh)
+ listenPast(expected==null||!!force)
  stopNew=F.onSnapshot(recent,s=>{
   if(stopped)return
-  if(lastNew)advance(lastNew,s)
+  if(lastNew&&!F.sharedRanges)advance(lastNew,s)
   lastNew=s
   newRows=xpRows(s,k)
   emit()
@@ -394,7 +405,7 @@ export function xpSubscribe(ctx,k,col,state,next,error){
  }
 }
 export function render(ctx){
- return mount({...ctx,fullHistory:true,xpRows,splitXP,xpSubscribe},[...keys,'xpManual'],({root,data,save,state,redraw,safe})=>{
+ return mount({...ctx,fullHistory:true,xpRows,xpQuery,splitXP,xpSubscribe},[...keys,'xpManual'],({root,data,save,state,redraw,safe})=>{
   const p=data.preferensi.find(x=>x.id==='utama')||{},today=ctx.date()
   const entries=ledger(data.xpManual)
   const {xp,streak,best,targets,logged,doneIdeas,cuts,adjust,totals,history,rates,off}=withManual(cachedScore(ctx.F,data,today,p),entries,today,p)

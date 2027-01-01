@@ -32,7 +32,7 @@ self.addEventListener('fetch',event=>{
  }
  if(!req.url.startsWith(base))return
  const path=req.url.slice(base.length)
- if(req.mode==='navigate'&&/^(index\.html)?(\?|$)/.test(path)){
+ if(req.mode==='navigate'&&/^(index\.html)?([?#]|$)/.test(path)){
   event.respondWith(navigation(req))
   return
  }

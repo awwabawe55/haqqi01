@@ -1,6 +1,13 @@
 const version=document.querySelector('meta[name="haqqi-version"]').content
 const banner=document.getElementById('updateHaqqi')
-let checked=0,job,latest='',message=''
+const interval=3600000
+const storageKey='haqqi-update:'+new URL('./',location.href).pathname
+let checked=0,job,latest='',message='',alarm
+// Simpan hanya waktu dan versi. Tombol manual selalu bisa memeriksa sekarang.
+try{
+ const saved=JSON.parse(localStorage.getItem(storageKey))
+ if(saved?.version===version&&Number.isFinite(saved.time)&&saved.time<=Date.now())checked=saved.time
+}catch{}
 function status(text){
  message=text
  const label=document.getElementById('updateStatus')
@@ -26,12 +33,16 @@ function check(){
   const v=(await response.text()).match(/<meta name="haqqi-version" content="(\d+(?:\.\d+)+)">/)?.[1]
   if(!v)throw Error()
   latest=v
+  try{
+   if(v===version)localStorage.setItem(storageKey,JSON.stringify({version,time:checked}))
+   else localStorage.removeItem(storageKey)
+  }catch{}
   banner.hidden=!newer(v)
   banner.textContent='Perbarui ke HAQQI '+v
   status(newer(v)?'Versi '+v+' tersedia. Tekan Muat ulang aplikasi.':v===version?'Versi sudah terbaru.':'Pembaruan masih diproses.')
   return true
  }).catch(()=>{status('Gagal memeriksa versi. Periksa koneksi lalu coba lagi.');return false})
- .finally(()=>{clearTimeout(timer);job=null})
+ .finally(()=>{clearTimeout(timer);job=null;schedule()})
  return job
 }
 let busy=false
@@ -67,11 +78,18 @@ export function updatePanel(box){
  tip.textContent='Muat ulang mengambil file HAQQI tanpa memakai cache lama. Data dan akun tetap tersimpan.'
  box.append(tip)
 }
-function automatic(){
- if(navigator.onLine&&!document.hidden&&Date.now()-checked>=3600000)check()
+// Hindari permintaan index.html kedua saat modul dan Firebase sedang dimuat.
+function schedule(){
+ clearTimeout(alarm)
+ if(job||!navigator.onLine||document.hidden)return
+ const age=Date.now()-checked
+ const delay=age>=0&&age<interval?interval-age:0
+ alarm=setTimeout(()=>{
+  if(navigator.onLine&&!document.hidden)check()
+ },Math.max(8000,delay))
 }
-document.addEventListener('visibilitychange',automatic)
-window.addEventListener('pageshow',automatic)
-window.addEventListener('online',automatic)
-setInterval(automatic,3600000)
-automatic()
+document.addEventListener('visibilitychange',schedule)
+window.addEventListener('pageshow',schedule)
+window.addEventListener('online',schedule)
+window.addEventListener('offline',schedule)
+schedule()

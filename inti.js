@@ -165,9 +165,12 @@ export function mount(ctx,keys,draw){
    sub.stop=ctx.xpSubscribe(ctx,k,query,state,...callbacks)
    return
   }
-  if(prefix&&F.sharedRanges)callbacks.push(col(k).path+'@'+prefix)
-  if(ctx.xpRows&&F.sharedRanges)callbacks.push(undefined,true)
-  sub.stop=F.onSnapshot(query,...callbacks)
+  const subset=ctx.xpQuery?.(F,k,query)
+  if(F.sharedRanges){
+   if(prefix)callbacks.push(col(k).path+'@'+prefix)
+   else if(ctx.xpRows)callbacks.push(subset?.scope,true)
+  }
+  sub.stop=F.onSnapshot(subset?.query||query,...callbacks)
  }
  function redraw(){
   if(!active())return

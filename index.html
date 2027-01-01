@@ -8,13 +8,13 @@
 <link rel="apple-touch-icon" href="./icon-192.png">
 <link rel="icon" href="./icon-192.png">
 <title>HAQQI · Personal Life Management</title>
-<meta name="haqqi-version" content="5.33.0">
+<meta name="haqqi-version" content="5.34.0">
 <script>
 const release=document.querySelector('meta[name="haqqi-version"]').content
 if('serviceWorker' in navigator){
  window.addEventListener('load',async()=>{
   try{
-   const reg=await navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'})
+   const reg=await navigator.serviceWorker.register('./sw.js?v='+release,{scope:'./',updateViaCache:'none'})
    if(reg.waiting)reg.waiting.postMessage('activateHybrid')
    if(localStorage.getItem('haqqi-hybrid-v1')==='1')return
    const prefix='haqqi-assets:'+reg.scope
@@ -33,7 +33,8 @@ if(refreshKey){url.searchParams.delete('fresh');history.replaceState(null,'',url
 const imports={}
 for(const name of 'dashboard arsip offline optimasi riwayat planner aturan buku kategori menu nasihat navigasi cepat firebase inti pembaruan tasbih ngaji ibadah keuangan hutang kegiatan checklist ide motor target jurnal agenda kalender pencapaian rekap pengaturan daftar ekspor'.split(' ')){
  const path='./'+name+'.js'
- for(const old of ['','?v=4','?v=4.4'])imports[path+old]=path+suffix
+ imports[path]=path+suffix
+ if(name==='ekspor')imports[path+'?v=4']=path+suffix
 }
 const map=document.createElement('script')
 map.type='importmap'
@@ -45,7 +46,7 @@ function resource(rel,path){
 }
 resource('stylesheet','./style.css')
 resource('stylesheet','./responsif.css')
-for(const key of ['dashboard','optimasi','cepat','firebase','inti'])resource('modulepreload','./'+key+'.js')
+for(const key of ['dashboard','pembaruan','menu','navigasi','cepat','optimasi','riwayat','nasihat','firebase','offline'])resource('modulepreload','./'+key+'.js')
 </script>
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js">
@@ -181,7 +182,15 @@ main>#home:not([hidden]){display:flex;flex-direction:column;flex:1 0 auto}
 <noscript>Aktifkan JavaScript untuk membuka menu.</noscript>
 </main>
 <script type="module">
-import './pembaruan.js'
-import './dashboard.js'
+import('./pembaruan.js').catch(()=>{
+ const button=document.getElementById('updateHaqqi')
+ button.hidden=false
+ button.disabled=true
+ button.textContent='Pemeriksaan versi belum tersedia'
+})
+import('./dashboard.js').catch(()=>{
+ document.getElementById('msg').textContent='HAQQI belum bisa dibuka. Periksa koneksi lalu muat ulang aplikasi.'
+ document.getElementById('login').disabled=true
+})
 </script>
 </body></html>

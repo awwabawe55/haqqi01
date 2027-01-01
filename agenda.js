@@ -1,5 +1,5 @@
 import {periods} from './planner.js'
-import {mount,add,btn,row,box,form,id,fmt} from './inti.js'
+import {mount,add,btn,row,form,id,fmt} from './inti.js'
 const repeats=['Sekali','Mingguan','Bulanan','Tahunan']
 const day=d=>Date.parse(d+'T00:00Z')/86400000
 export const distance=(d,from)=>day(d)-day(from)

@@ -2,7 +2,7 @@ import {transfers,endpoints,cross} from './aturan.js'
 import {scope,bookPicker,settings,wrap} from './buku.js'
 import {categories,code,manager,period,view} from './kategori.js'
 import {debts,remaining} from './hutang.js'
-import {mount,add,btn,box,row,metrics,pick,form,id,rp,sum} from './inti.js'
+import {mount,add,btn,box,row,metrics,form,id,rp,sum} from './inti.js'
 const base=['Tunai','Non Tunai'],flows=['Pemasukan','Pengeluaran','Transfer']
 const pref=data=>data.preferensi.find(x=>x.id==='utama')||{}
 function choices(p,type){

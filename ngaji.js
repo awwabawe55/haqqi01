@@ -40,21 +40,24 @@ export function readingKey(s){
  return [lo,hi,...(s.date<lo||s.date>hi?[s.date,s.date]:[])].join('|')
 }
 export function readingWindow(F,c,key,next,error){
+ if(F.hasCollection?.(c))return F.onSnapshot(c,next,error)
  const id=F.documentId(),w=(op,v)=>F.where(id,op,v)
- const parts=key.split('|'),queries=[[w('==','awal')],[F.orderBy(id),F.limit(1)]]
+ // Kunci mengikuti rentang masing-masing, bukan gabungan dua periode.
+ const parts=key.split('|'),queries=[['!read:base',w('==','awal')],['!read:first',F.orderBy(id),F.limit(1)]]
  for(let i=0;i<parts.length;i+=2){
   const a=parts[i],b=parts[i+1]
-  queries.push([w('>=',a),w('<=',b)],[w('<',a),F.orderBy(id,'desc'),F.limit(1)],
-   [w('>',b),w('<','awal'),F.orderBy(id),F.limit(1)])
+  queries.push([a+'|'+b,w('>=',a),w('<=',b)],
+   ['!read:before:'+a,w('<',a),F.orderBy(id,'desc'),F.limit(1)],
+   ['!read:after:'+b,w('>',b),w('<','awal'),F.orderBy(id),F.limit(1)])
  }
  const snaps=new Map()
- const stops=queries.map((args,i)=>F.onSnapshot(F.query(c,...args),s=>{
+ const stops=queries.map(([scope,...args],i)=>F.onSnapshot(F.query(c,...args),s=>{
   snaps.set(i,s)
   if(snaps.size!==queries.length)return
   const docs=new Map()
   for(const snap of snaps.values())for(const d of snap.docs)docs.set(d.id,d)
   next({docs:[...docs.values()]})
- },error,c.path+'@!read:'+JSON.stringify([i<2?i:key,i])))
+ },error,c.path+'@'+scope))
  return ()=>stops.forEach(stop=>stop())
 }
 export function render(ctx){const back=ctx.el('back')

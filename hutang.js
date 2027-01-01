@@ -3,7 +3,7 @@ import {add,btn,box,row,metrics,form,id,rp,sum} from './inti.js'
 export const paid=x=>sum(Object.values(x.pays||{}),p=>p.amount)
 export const remaining=x=>x.amount-paid(x)
 export function debts(ctx,{root,data,state,redraw,ref,ws,available,label}){
- const book=state.book,bookName=state.bookName
+ const book=state.book
  const {db,F,date}=ctx,first=available(ws)[0].key
  state.kind??='Hutang'
  const rows=data.hutang.filter(x=>x.kind===state.kind).sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999'))

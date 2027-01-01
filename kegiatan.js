@@ -1,5 +1,5 @@
 import {annual} from './rekap.js'
-import {mount,add,btn,box,row,metrics,fmt,form,id,sum,week} from './inti.js'
+import {mount,add,btn,row,metrics,fmt,form,id,sum,week} from './inti.js'
 import {calendar,months,taskHeaders,taskRow} from './planner.js'
 export function minutes(start,end){
  if(!start||!end)return 0

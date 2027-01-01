@@ -1,17 +1,15 @@
 import {bindMenus} from './menu.js'
 import {historySession} from './riwayat.js'
-let attachHistory=historySession()
-let stopMenus
 import {nasihat} from './nasihat.js'
-let offAdvice
 import {navigasi} from './navigasi.js'
-import {session} from './cepat.js?v=4.4'
-let live
+import {session} from './cepat.js'
+let live,stopMenus,offAdvice,attachHistory=historySession()
 try{document.documentElement.dataset.theme=localStorage.getItem("haqqi-theme")||"terang"}catch{}
 
 const el=id=>document.getElementById(id),msg=s=>el('msg').textContent=s,day=el('day'),login=el('login')
-const date=()=>new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Jakarta'})
-let version=0;let now=date(),user,auth,A,F,db,stop,mode=-1
+const jakarta=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Jakarta'})
+const date=()=>jakarta.format(new Date())
+let version=0,now=date(),user,F,db,stop,mode=-1
 day.value=day.max=now
 // Kalender HAQQI, Senin–Ahad dalam WIB.
 const calendar=el('today').closest('section')
@@ -87,29 +85,27 @@ function clock(){
 drawWeek();clock()
 document.addEventListener('visibilitychange',clock)
 window.addEventListener('pageshow',clock)
-const names=['Tasbih Digital','Catatan Ngaji','Checklist Ibadah','Catatan Keuangan','Catatan Hutang','Kegiatan Harian','Checklist Kegiatan']
-const icons=['M12 5a8 8 0 1 0 .1 0 M12 5V1 M9 1h6 M12 9v4l3 2','M12 6Q6 3 2 5v14q5-2 10 1 5-3 10-1V5q-4-2-10 1v14','M8 4H4v17h16V4h-4 M8 2h8v5H8z M8 13l3 3 5-6','M21 8H3V5l15-3v6 M3 8v13h18V8 M21 12h-6v5h6','M4 7h16l-4-4 M20 17H4l4 4','M3 5h18v16H3z M3 10h18 M8 2v5 M16 2v5 M7 15h5','M2 6l2 2 4-5 M11 6h10 M2 16l2 2 4-5 M11 16h10']
+// Nama, rute dan ikon selalu memakai urutan dasar yang sama.
+const entries=[
+ ['tasbih','Tasbih Digital','M12 5a8 8 0 1 0 .1 0 M12 5V1 M9 1h6 M12 9v4l3 2'],
+ ['ngaji','Catatan Ngaji','M12 6Q6 3 2 5v14q5-2 10 1 5-3 10-1V5q-4-2-10 1v14'],
+ ['ibadah','Checklist Ibadah','M8 4H4v17h16V4h-4 M8 2h8v5H8z M8 13l3 3 5-6'],
+ ['keuangan','Keuangan','M21 8H3V5l15-3v6 M3 8v13h18V8 M21 12h-6v5h6'],
+ ['kegiatan','Catatan Kegiatan Harian','M3 5h18v16H3z M3 10h18 M8 2v5 M16 2v5 M7 15h5'],
+ ['checklist','Checklist Kegiatan','M2 6l2 2 4-5 M11 6h10 M2 16l2 2 4-5 M11 16h10'],
+ ['ide','Ide','M14 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-9 M10 14l1-4 8-8 3 3-8 8z M17 4l3 3 M7 17h9'],
+ ['motor','Perawatan Motor','M9 16a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0 M22 16a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0 M5.5 16 10 9h5l-4 7H5.5 M18.5 16 14 5h-3 M10 9H5'],
+ ['target','Target','M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M18 12a6 6 0 1 1-12 0 6 6 0 1 1 12 0 M14 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0'],
+ ['jurnal','Jurnal','M6 3h14v18H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2M8 3v18M11 8h6m-6 4h4'],
+ ['agenda','Agenda','M6 3h12M6 21h12M8 3v4l4 5-4 5v4M16 3v4l-4 5 4 5v4'],
+ ['kalender','Kalender','M3 5h18v16H3zM3 10h18M8 3v4m8-4v4M7 14h1m3 0h1m3 0h1M7 17h1m3 0h1'],
+ ['pencapaian','Pencapaian','M6 3h12v6a6 6 0 0 1-12 0zM6 5H2v2a5 5 0 0 0 5 5M18 5h4v2a5 5 0 0 1-5 5M12 15v5M7 21h10'],
+ ['pengaturan','Pengaturan','M3 6h7m4 0h7M3 18h11m4 0h3M3 12h3m4 0h11M10 4h4v4h-4zM6 10h4v4H6zM14 16h4v4h-4z']
+]
+const pages=entries.map(([key])=>key)
+const names=entries.map(([,name])=>name)
+const icons=entries.map(([,,path])=>path)
 function btn(parent,text,fn){let b=document.createElement('button');b.textContent=text;b.onclick=fn;parent.append(b);return b}
-names.push('Ide')
-icons.push('M14 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-9 M10 14l1-4 8-8 3 3-8 8z M17 4l3 3 M7 17h9')
-names[5]='Catatan Kegiatan Harian'
-names.push('Pengaturan')
-icons.push('M3 6h7m4 0h7M3 18h11m4 0h3M3 12h3m4 0h11M10 4h4v4h-4zM6 10h4v4H6zM14 16h4v4h-4z')
-const pages=['tasbih','ngaji','ibadah','keuangan','hutang','kegiatan','checklist','ide','pengaturan']
-names.splice(8,0,'Perawatan Motor')
-pages.splice(8,0,'motor')
-icons.splice(8,0,'M9 16a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0 M22 16a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0 M5.5 16 10 9h5l-4 7H5.5 M18.5 16 14 5h-3 M10 9H5')
-names.splice(9,0,'Target')
-pages.splice(9,0,'target')
-icons.splice(9,0,'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M18 12a6 6 0 1 1-12 0 6 6 0 1 1 12 0 M14 12a2 2 0 1 1-4 0 2 2 0 1 1 4 0')
-names[3]='Keuangan'
-for(const list of [names,icons,pages])list.splice(4,1)
-pages.splice(-1,0,'jurnal','agenda','kalender')
-names.splice(-1,0,'Jurnal','Agenda','Kalender')
-icons.splice(-1,0,'M6 3h14v18H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2M8 3v18M11 8h6m-6 4h4','M6 3h12M6 21h12M8 3v4l4 5-4 5v4M16 3v4l-4 5 4 5v4','M3 5h18v16H3zM3 10h18M8 3v4m8-4v4M7 14h1m3 0h1m3 0h1M7 17h1m3 0h1')
-pages.splice(-1,0,'pencapaian')
-names.splice(-1,0,'Pencapaian')
-icons.splice(-1,0,'M6 3h12v6a6 6 0 0 1-12 0zM6 5H2v2a5 5 0 0 0 5 5M18 5h4v2a5 5 0 0 1-5 5M12 15v5M7 21h10')
 const layout=document.createElement('style')
 layout.textContent='#grid{grid-template-columns:repeat(4,minmax(0,1fr))}#grid button:last-child{display:grid;grid-column:auto;justify-content:normal}#grid button{overflow-wrap:anywhere;min-width:0}@media(max-width:840px){#grid{grid-template-columns:repeat(2,minmax(0,1fr))}}'
 document.head.append(layout)
@@ -154,21 +150,7 @@ function followURL(){
  show(i)
 }
 window.addEventListener('hashchange',followURL)
-function show(i){
-document.getElementById('archiveAction')?.remove()
-document.getElementById('archiveDialog')?.close()
-paintBar(i,history.state?.hqPrev)
-document.title=i<0?homeTitle:names[i]+' · HAQQI'
-window.scrollTo(0,0)
-const token=++version;stop?.();stop=null;mode=i;el('panel').hidden=i<0;el('home').hidden=i>=0;el('list').replaceChildren();el('title').textContent=names[i]||'';day.hidden=true;el('add').hidden=true
-if(i<0||!user)return msg(user?'':'Masuk dengan Google untuk mengakses data pribadi.')
-const key=pages[i]
-msg('Memuat '+names[i]+'…')
-import('./'+key+'.js?v=4').then(m=>{
- if(token!==version)return
- const ctx={menuDefaults:menus.defaults,openDebt:location.hash.toLowerCase()==="#hutang",el,msg,day,user,db,F,date,now,active:()=>token===version}
- msg('')
- m.setup?.(ctx)
+function addArchive(ctx,key){
  const archive=document.createElement('button')
  archive.type='button';archive.id='archiveAction'
  archive.style.cssText='margin:12px 0;font-size:13px'
@@ -184,13 +166,61 @@ import('./'+key+'.js?v=4').then(m=>{
  }
  if(key==='tasbih')ctx.archiveButton=archive
  else el('panel').append(archive)
- const detach=attachHistory(ctx,key)
- const cleanup=m.render(ctx)
- stop=()=>{detach?.();cleanup?.()}
-}).catch(e=>{if(token===version)msg('Gagal membuka '+key+'.js · '+e.message)})
+}
+function show(i){
+ el('archiveAction')?.remove()
+ el('archiveDialog')?.close()
+ paintBar(i,history.state?.hqPrev)
+ document.title=i<0?homeTitle:names[i]+' · HAQQI'
+ window.scrollTo(0,0)
+ const token=++version
+ stop?.()
+ stop=null
+ mode=i
+ el('panel').hidden=i<0
+ el('home').hidden=i>=0
+ el('list').replaceChildren()
+ el('title').textContent=names[i]||''
+ day.hidden=el('add').hidden=true
+ if(i<0||!user)return msg(user?'':'Masuk dengan Google untuk mengakses data pribadi.')
+ const key=pages[i]
+ msg('Memuat '+names[i]+'…')
+ import('./'+key+'.js').then(m=>{
+  if(token!==version)return
+  const ctx={menuDefaults:menus.defaults,openDebt:location.hash.toLowerCase()==='#hutang',
+   el,msg,day,user,db,F,date,now,active:()=>token===version}
+  msg('')
+  m.setup?.(ctx)
+  addArchive(ctx,key)
+  const detach=attachHistory(ctx,key)
+  let cleanup
+  stop=()=>{detach?.();cleanup?.()}
+  cleanup=m.render(ctx)
+ }).catch(e=>{
+  if(token!==version)return
+  stop?.()
+  stop=null
+  el('archiveAction')?.remove()
+  msg('Gagal membuka '+names[i]+'. Periksa koneksi atau muat ulang HAQQI.')
+  console.error('HAQQI · '+key,e)
+ })
+}
+function ready(u,fire,store){
+ stopMenus?.()
+ offAdvice?.()
+ live?.clear()
+ attachHistory=historySession()
+ live=session(fire)
+ user=u
+ el('accountLabel').textContent=u?'Masuk sebagai '+(u.email||u.displayName||'pengguna'):''
+ F=live.api
+ db=store
+ stopMenus=menus.listen(u,F,db)
+ offAdvice=nasihat(el,u,F,db)
+ show(route())
 }
 el('back').onclick=()=>navigate(-1)
 show(route())
 login.onclick=()=>msg('Firebase sedang dimuat. Coba lagi sebentar.')
-import('./firebase.js?v=4.4').then(m=>m.connect({el,msg,login,ready:(u,fire,store)=>{stopMenus?.();offAdvice?.();live?.clear();attachHistory=historySession();live=session(fire);user=u;el('accountLabel').textContent=u?'Masuk sebagai '+(u.email||u.displayName||'pengguna'):'';F=live.api;db=store;stopMenus=menus.listen(u,F,db);offAdvice=nasihat(el,u,F,db);show(route())}})).catch(()=>msg('Periksa file firebase.js.'))
-
+import('./firebase.js').then(m=>m.connect({el,msg,login,ready}))
+ .catch(()=>msg('Firebase gagal dimuat. Periksa koneksi lalu muat ulang HAQQI.'))

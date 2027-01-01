@@ -55,17 +55,27 @@ async function prepare(){
   if(!res.ok||!(await res.clone().text()).includes('name="haqqi-version" content="'+version+'"'))throw Error()
   await cache.put(home,res)
  }
- const reg=await new Promise((resolve,reject)=>{
-  const timer=setTimeout(()=>reject(Error()),15000)
-  navigator.serviceWorker.ready.then(r=>{clearTimeout(timer);resolve(r)},reject)
+ // Saat mengganti versi, ready bisa menunjuk ke worker lama.
+ // Pertahankan cache sebelumnya sampai worker baru menguasai halaman.
+ const sw=navigator.serviceWorker
+ const script=new URL('sw.js?v='+version,scope).href
+ const worker=await new Promise((resolve,reject)=>{
+  const finish=active=>{
+   clearTimeout(timer)
+   sw.removeEventListener('controllerchange',check)
+   if(active)resolve(active)
+   else reject(Error())
+  }
+  const check=()=>{if(sw.controller?.scriptURL===script)finish(sw.controller)}
+  const timer=setTimeout(()=>finish(null),15000)
+  sw.addEventListener('controllerchange',check)
+  check()
  })
- if(!reg.active||reg.scope!==scope)throw Error()
- if(reg.waiting)reg.waiting.postMessage('activateHybrid')
  await new Promise((resolve,reject)=>{
   const channel=new MessageChannel()
   const timer=setTimeout(()=>{channel.port1.close();reject(Error())},5000)
   channel.port1.onmessage=()=>{clearTimeout(timer);channel.port1.close();resolve()}
-  reg.active.postMessage('hybridReady',[channel.port2])
+  worker.postMessage('hybridReady',[channel.port2])
  })
  for(const name of await caches.keys()){
   const old=name.slice(prefix.length)
