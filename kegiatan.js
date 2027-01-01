@@ -45,6 +45,7 @@ export function render(ctx){
   off=subscribe(false)
  }
  const stop=mount(ctx,['kegiatan'],({root,data,state,redraw,save,del,safe})=>{
+  ctx.xp?.(add(root,'small'),data.kegiatan,state.date)
  const d=state.date,m=d.slice(0,7),y=m.slice(0,4),today=ctx.date()
  const top=calendar(root,state,ctx,redraw)
  const span=state.weekly?week(d):null

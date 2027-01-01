@@ -195,6 +195,18 @@ function show(i){
   const detach=attachHistory(ctx,key)
   let cleanup
   stop=()=>{detach?.();cleanup?.()}
+  if(['tasbih','ngaji','ibadah','checklist','kegiatan','jurnal','target','ide'].includes(key)){
+   let input,preferences,display
+   const update=()=>{if(input&&preferences&&display&&ctx.active())display(key,input,preferences,date())}
+   ctx.xp=(node,data,d,partial)=>{input={node,data,d,partial};update()}
+   const pref=F.collection(db,'users',user.uid,'preferensi')
+   const unsubscribe=F.hasCollection?.(pref)?F.onSnapshot(pref,s=>{
+    preferences=s.docs.find(x=>x.id==='utama')?.data()||{}
+    update()
+   }):null
+   stop=()=>{unsubscribe?.();detach?.();cleanup?.()}
+   import('./xp.js').then(m=>{display=m.display;update()}).catch(e=>console.warn('XP tidak tersedia',e))
+  }
   cleanup=m.render(ctx)
  }).catch(e=>{
   if(token!==version)return

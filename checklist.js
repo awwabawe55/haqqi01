@@ -17,9 +17,11 @@ export function sheet(all,marks,m){
 export const render=ctx=>renderList(ctx,'checklist',[])
 export function renderList(ctx,k,defaults){return mount(ctx,[k,k+'Item','preferensi'],({root,data,state,redraw,save,safe})=>{
  const d=state.date,m=d.slice(0,7),y=m.slice(0,4),today=ctx.date()
+ const xpLabel=ctx.xp&&add(root,'small')
  const top=calendar(root,state,ctx,redraw,true)
  const worship=k==='ibadah',noun=worship?'Ibadah':'Kegiatan'
  const source=items(data,k,defaults),marks=new Map(data[k].map(x=>[x.id,x]))
+ ctx.xp?.(xpLabel,matrix(source,marks,[d]),d)
  let all=source,choices,originalNames
  {
   const prefKey=worship?'kategoriIbadah':'kategoriCeklist'

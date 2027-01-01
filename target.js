@@ -3,6 +3,7 @@ import {mount,add,btn,box,row,metrics,form,id,fmt} from './inti.js'
 
 export function render(ctx){
  return mount(ctx,['target'],({root,data,state,redraw,save,del,ref,safe})=>{
+  ctx.xp?.(add(root,'small'),data.target,state.date)
   const complete=x=>x.done>=x.goal
   const status=x=>complete(x)?'Tercapai':x.due&&x.due<ctx.date()?'Lewat tenggat':'Berjalan'
   const span=periods(root,state,ctx,redraw,['Semua','Mingguan','Bulanan'])

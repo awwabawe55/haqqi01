@@ -11,6 +11,7 @@ const initial=[
 ].map((name,i)=>({id:'q'+i,name,created:i}))
 export function render(ctx){
  return mount(ctx,['jurnal','jurnalItem'],({root,data,state,save,redraw,del,safe})=>{
+  ctx.xp?.(add(root,'small'),data.jurnal,state.date)
   const changes=data.jurnalItem.filter(x=>x.id.startsWith('refleksi-'))
   const questions=initial.map(x=>({...x,id:'refleksi-'+x.id})).filter(x=>!changes.some(y=>x.id===y.id)).concat(changes).filter(x=>!x.hidden).sort((a,b)=>a.created-b.created)
    add(root,'style',`

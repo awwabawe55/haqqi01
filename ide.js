@@ -49,7 +49,7 @@ function noteFeed(F,notes,receive,onError){
  return {start,filter,all,get partial(){return partial},stop(){closed=true;clear()}}
 }
 
-export function render({el,msg,user,db,F,historyUI}){
+export function render({el,msg,user,db,F,historyUI,xp}){
  const root=el('list'), notes=F.collection(db,'users',user.uid,'notes')
  function make(parent,tag,text='',cls=''){
   const node=document.createElement(tag)
@@ -170,6 +170,7 @@ export function render({el,msg,user,db,F,historyUI}){
  const catFilter=list(filters,'Filter kategori',[],'Semua kategori')
  for(const f of [stageFilter,rankFilter,catFilter])f.onchange=draw
  button(filters,'Reset',()=>{stageFilter.value=rankFilter.value=catFilter.value='';choose('all')})
+ const xpLabel=make(overview,'small')
  const summary=make(overview,'p')
  const editor=make(root,'article','','ntEdit');editor.hidden=true
  const folder=make(editor,'select')
@@ -454,6 +455,7 @@ export function render({el,msg,user,db,F,historyUI}){
   if(closed)return
   loading=false
   rows=s.docs.map(doc=>({...doc.data(),ref:doc.ref})).sort((a,b)=>Number(b.pinned)-Number(a.pinned)||b.updated-a.updated)
+  xp?.(xpLabel,rows,null,feed.partial)
   if(current&&F.hybrid&&!navigator.onLine&&current.pending&&!current.dirty){
    const local=rows.find(r=>r.ref.path===current.ref.path)
    if(local&&local.title===title.value.trim()&&local.body===body.value){

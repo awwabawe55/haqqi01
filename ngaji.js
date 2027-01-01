@@ -135,6 +135,7 @@ export function render(ctx){const back=ctx.el('back')
  }
  const {base,all}=state.readings
  const d=state.date,cur=all.find(x=>x.id===d),prev=base&&previous(base,all,d)
+ ctx.xp?.(add(root,'small'),cur,d)
  const target=data.preferensi.find(x=>x.id==='utama')?.target||20
  const editTarget=()=>form('Atur target ngaji',[
   ['target','Target halaman per hari','number',target,1,604]

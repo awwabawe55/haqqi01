@@ -29,7 +29,7 @@ const css=`
 .hqedit::backdrop{background:#082c2580}.hqedit input,.hqedit select{width:100%;display:block;margin:5px 0 12px;padding:10px;border:1px solid #d5e2dc;border-radius:10px;font:inherit}
 `
 export function setup({el}){el('add').onclick=null}
-export function render({el,msg,day,user,db,F,date,now,active,archiveButton}){
+export function render({el,msg,day,user,db,F,date,now,active,archiveButton,xp}){
  const root=el('list'),collection=F.collection(db,'users',user.uid,'tasbih')
  let d=date(),month=d.slice(0,7),year=d.slice(0,4),selected='',drawer='',loaded=false,error=''
  const rec={date:d,mode:'Bulanan'}
@@ -151,6 +151,7 @@ export function render({el,msg,day,user,db,F,date,now,active,archiveButton}){
    const box=element(root,'article')
    element(box,'h2','Tasbih Digital')
    element(box,'p',error||(!loaded?'Memuat hitungan…':'Tambahkan dzikir pertama Anda.'))
+   if(loaded&&!error)xp?.(element(box,'small'),docs,d)
    if(archiveButton&&loaded)box.append(archiveButton)
    if(loaded&&!error)button(box,'＋ Tambah dzikir',()=>edit())
    return
@@ -175,6 +176,9 @@ export function render({el,msg,day,user,db,F,date,now,active,archiveButton}){
   icon('✎','Ubah dzikir',()=>edit(doc))
   icon('⋮','Pilihan',()=>{drawer='right';paint()})
   if(v.sub||v.target)element(box,'small',[v.sub,v.target?'Target '+v.target:''].filter(Boolean).join(' · '))
+  const xpLabel=element(box,'small')
+  const refreshXP=()=>xp?.(xpLabel,docs,d)
+  refreshXP()
   const digit=button(box,n,hit,'digit')
   const resize=()=>digit.style.fontSize='min('+Math.min(36,145/String(n).length)+'vw,34dvh,230px)'
   resize()
@@ -188,6 +192,7 @@ export function render({el,msg,day,user,db,F,date,now,active,archiveButton}){
    if(!next||key!==d||error||view!=='day'||drawer)return false
    const data=next.data(),value=data[d]||0
    if(data.nama!==v.nama||data.target!==v.target||data.sub!==v.sub)return false
+   refreshXP()
    const old=n
    if(data.changedAt!==v.changedAt){
     const text=stamp(data.changedAt)

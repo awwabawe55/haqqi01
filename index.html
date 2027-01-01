@@ -8,7 +8,7 @@
 <link rel="apple-touch-icon" href="./icon-192.png">
 <link rel="icon" href="./icon-192.png">
 <title>HAQQI · Personal Life Management</title>
-<meta name="haqqi-version" content="5.41.0">
+<meta name="haqqi-version" content="5.42.0">
 <script>
 try{document.documentElement.dataset.theme=localStorage.getItem('haqqi-theme')==='gelap'?'gelap':'terang'}catch{}
 const release=document.querySelector('meta[name="haqqi-version"]').content
@@ -32,7 +32,7 @@ const refreshKey=url.searchParams.get('fresh')
 const suffix='?v='+release+(/^\d{13}$/.test(refreshKey)?'&fresh='+refreshKey:'')
 if(refreshKey){url.searchParams.delete('fresh');history.replaceState(null,'',url)}
 const imports={}
-for(const name of 'dashboard arsip offline optimasi riwayat planner aturan buku kategori menu nasihat navigasi cepat firebase inti pembaruan tasbih ngaji ibadah keuangan hutang kegiatan checklist ide motor target jurnal agenda kalender pencapaian rekap pengaturan daftar ekspor'.split(' ')){
+for(const name of 'dashboard arsip offline optimasi riwayat planner aturan buku kategori menu nasihat navigasi cepat firebase inti pembaruan tasbih ngaji ibadah keuangan hutang kegiatan checklist ide motor target jurnal agenda kalender xp pencapaian rekap pengaturan daftar ekspor'.split(' ')){
  const path='./'+name+'.js'
  imports[path]=path+suffix
  if(name==='ekspor')imports[path+'?v=4']=path+suffix

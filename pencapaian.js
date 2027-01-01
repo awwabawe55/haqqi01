@@ -1,3 +1,4 @@
+import {points,threshold,stages,tierKeys,ratioXP,targetXP} from './xp.js'
 import {clearSummary,readSummary,saveSummary} from './cepat.js'
 import {project,advance} from './optimasi.js'
 import {arrange} from './menu.js'
@@ -19,14 +20,10 @@ function sourceLabels(defaults,saved){
  return {...labels,...Object.fromEntries(Object.entries(baseLabels).filter(([k])=>!labels[k]))}
 }
 const milestones=[3,7,14,30,100]
-const points={note:5,noteDone:15,tasbihHalf:5,ngajiHalf:10,target1:10,target2:15,target3:20,tasbih:10,ngaji:20,khatam:100,ibadah:15,ibadahFull:30,kegiatan:10,kegiatanFull:20,checklist:5,checklistFull:10,jurnal:5,target:50,b3:20,b7:50,b14:100,b30:250,b100:1000}
 const keys=['preferensi','tasbih','ngaji','ibadah','ibadahItem','checklist','checklistItem','kegiatan','jurnal','target','notes']
 const stamp=d=>Date.parse(d+'T00:00Z')/86400000
 const costs={note:0,tasbih:5,ngaji:10,ibadah:10,kegiatan:10,checklist:5,jurnal:2,target:20,bonus:0}
 const costFor=(p,k)=>p.xpCosts?.[k]??(k==='jurnal'?p.xpMiss??2:costs[k])
-const threshold=(p,k)=>p.xpThresholds?.[k]??50
-const stages=p=>p.xpStages||[25,50,75]
-const tierKeys=k=>['tasbih','ngaji'].includes(k)?[k+'Half',k]:[k,k+'Full']
 // Data snapshot tidak berubah. Pakai ulang hasil per menu saat menu lain berubah.
 const sourceCache=new WeakMap()
 function perMenu(rows,compute){
@@ -45,8 +42,7 @@ export function score(data,today,p={}){
  const activity={tasbih:new Set(),ngaji:new Set(),ibadah:new Set(),checklist:new Set(),kegiatan:new Set()}
  function ratio(d,k,n,total,extra=0){
   if(n>0)activity[k].add(d)
-  const [mid,full]=tierKeys(k)
-  const base=!total||n<=0?0:n>=total?rates[full]:n*100>=total*threshold(p,k)?rates[mid]:0
+  const base=ratioXP(k,n,total,p,rates)
   award(d,k,base+extra)
  }
  const tas=perMenu(data.tasbih,()=>{
@@ -110,10 +106,7 @@ export function score(data,today,p={}){
  if(stamp(today)-last>1)streak=0
  const targets=data.target.filter(x=>x.goal>0&&x.done>=x.goal).length
  if(!off.has('target')){
-  totals.target=targets*rates.target
-  for(const x of data.target)if(x.goal>0)stages(p).forEach((percent,i)=>{
-   if(x.done*100>=percent*x.goal)totals.target+=rates['target'+(i+1)]
-  })
+  totals.target=targetXP(data.target,p,rates)
  }
  const cuts={},adjust={}
  // Only positive daily activity builds streaks. Deductions never borrow from other menus.
