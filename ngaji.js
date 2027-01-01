@@ -4,11 +4,10 @@ import {mount,add,btn,box,row,metrics,pick,fmt,form,table,sum,week} from './inti
 const starts=[1,...Array.from({length:29},(_,i)=>(i+1)*20+2),605]
 // Halaman 0 berarti belum mulai. Sesudah 604, juz 30 berlanjut ke juz 1.
 export const position=h=>h===0?0:Math.max(1,starts.findIndex(n=>n>h))
-function linkJuz({hal,juz}){
- const sync=()=>{juz.value=hal.value!==''&&hal.validity.valid?position(+hal.value):''}
- juz.readOnly=true
- hal.oninput=sync
- sync()
+// Hanya data lama yang belum memiliki juz memakai perkiraan dari halaman.
+function savedJuz(hal,juz){
+ if(hal===0)return 0
+ return Number.isInteger(juz)&&juz>=1&&juz<=30?juz:position(hal)
 }
 // Patokan otomatis dihitung dari bacaan terakhir tanpa membuat entri harian atau XP.
 function opening(base,last,month){
@@ -17,7 +16,7 @@ function opening(base,last,month){
  const override=base.monthly?.[month]
  const hal=override??(last.id.slice(0,4)!==year?base.yearly?.[year]:null)
  if(!Number.isInteger(hal)||hal<0||hal>604)return last
- return {id:'awal',...(override!=null?{month}:{year}),hal,juz:position(hal)}
+ return {id:'awal',...(override!=null?{month}:{year}),hal,juz:savedJuz(hal,override!=null?base.monthlyJuz?.[month]:base.yearlyJuz?.[year])}
 }
 function previous(base,all,day){
  return opening(base,all.filter(x=>x.id<day).at(-1)||base,day.slice(0,7))
@@ -28,9 +27,9 @@ export function calculate(rows){
  let last=base
  return rows.filter(x=>x.id!=='awal').sort((a,b)=>a.id.localeCompare(b.id)).map(x=>{
   const start=opening(base,last,x.id.slice(0,7)),wrap=x.hal<start.hal
-  last={...x,juz:position(x.hal)}
+  last={...x,juz:savedJuz(x.hal,x.juz)}
   return {...last,start,pages:x.hal-start.hal+(wrap?604:0),
-   juzDiff:last.juz-position(start.hal)+(wrap?30:0),
+   juzDiff:Math.max(0,last.juz-savedJuz(start.hal,start.juz)+(wrap?30:0)),
    khatam:Number(start.hal!==604&&(wrap||x.hal===604))}
  })
 }
@@ -146,11 +145,13 @@ export function render(ctx){const back=ctx.el('back')
   const firstYear=base?.date?.slice(0,4),today=ctx.date()
   const fields=[['year','Tahun','text',initial.slice(0,4)]]
   if(monthly)fields.push(['month','Bulan',months.map((name,i)=>({key:String(i+1).padStart(2,'0'),name})),month.slice(5)])
-  fields.push(['hal','?Halaman terakhir yang sudah dibaca (0–604)','number','',0,604],['juz','?Juz otomatis','number','',0,30])
+  fields.push(['hal','?Halaman terakhir yang sudah dibaca (0–604)','number','',0,604],['juz','?Juz (0–30)','number','',0,30])
   const key=v=>v.year+(monthly?'-'+v.month:'')
   const rootYear=k=>!monthly&&(!base||k===firstYear)
   const group=monthly?'monthly':'yearly'
   const stored=k=>rootYear(k)?base?.hal:base?.[group]?.[k]
+  const juzKey=group+'Juz'
+  const storedJuz=k=>stored(k)==null?null:savedJuz(stored(k),rootYear(k)?base?.juz:base?.[juzKey]?.[k])
   const valid=k=>/^\d{4}$/.test(k.slice(0,4))&&+k.slice(0,4)>=1900&&+k.slice(0,4)<=9998&&
    (monthly?/^\d{4}-(0[1-9]|1[0-2])$/.test(k):k.length===4)
   const earlierStart=k=>base&&(monthly?k<base.date.slice(0,7):k<firstYear)
@@ -161,11 +162,14 @@ export function render(ctx){const back=ctx.el('back')
    if(!base&&k>today.slice(0,4))throw Error('Pilih tahun mulai hingga tahun ini dahulu.')
    const hal=inputs.hal.value===''?null:v.hal
    if(rootYear(k)&&hal===null)throw Error('Isi halaman awal. Gunakan 0 jika belum mulai.')
-   if((stored(k)??null)===hal)return
+   const juz=inputs.juz.value===''?null:v.juz
+   if((hal===null)!==(juz===null))throw Error('Isi halaman dan juz bersama, atau kosongkan keduanya.')
+   if((hal===0)!==(juz===0))throw Error('Gunakan juz 0 hanya untuk halaman 0.')
+   if((stored(k)??null)===hal&&storedJuz(k)===juz)return
    const first=all.find(x=>x.id.startsWith(k+'-'))
    if(first&&hal>first.hal&&hal<604&&(monthly||base.monthly?.[first.id.slice(0,7)]==null)&&
     !confirm('Halaman awal melebihi bacaan pertama. Hitung sebagai melewati khatam?'))throw Error('Periksa halaman awal.')
-   const patch=rootYear(k)?{date:base?.date||k+'-01-01',hal,juz:position(hal)}:{[group]:{[k]:hal}}
+   const patch=rootYear(k)?{date:base?.date||k+'-01-01',hal,juz}:{[group]:{[k]:hal},[juzKey]:{[k]:juz}}
    if(earlierStart(k)&&hal!==null){
     const date=k+(monthly?'-01':'-01-01')
     if(!confirm('Majukan tanggal mulai ke '+fmt(date)+'? Patokan tahun '+firstYear+' tetap disimpan.'))throw Error('Tanggal mulai belum diubah.')
@@ -173,7 +177,8 @@ export function render(ctx){const back=ctx.el('back')
     if(k.slice(0,4)<firstYear){
      patch.yearly={[firstYear]:base.hal}
      patch.hal=monthly?0:hal
-     patch.juz=position(patch.hal)
+     patch.yearlyJuz={[firstYear]:savedJuz(base.hal,base.juz)}
+     patch.juz=monthly?0:juz
     }
    }
    return save('ngaji','awal',patch,true)
@@ -183,18 +188,19 @@ export function render(ctx){const back=ctx.el('back')
    v.year.maxLength=4
    v.year.pattern='[0-9]{4}'
    v.year.placeholder='Contoh 2028'
-   linkJuz(v)
    const hint=add(v.juz.parentElement,'small')
    const refresh=()=>{
     const k=key({year:v.year.value,month:v.month?.value})
     v.hal.required=rootYear(k)
     v.hal.value=String(stored(k)??(rootYear(k)?0:''))
     v.hal.placeholder=rootYear(k)?'0':'Otomatis'
-    v.hal.oninput()
+    v.juz.required=rootYear(k)
+    v.juz.value=String(storedJuz(k)??(rootYear(k)?0:''))
+    v.juz.placeholder='Ketik nomor juz'
     hint.textContent=!valid(k)?'Ketik tahun 4 angka (1900–9998).':
      rootYear(k)?'Isi 0 jika belum mulai membaca.':
-     monthly?'Kosongkan halaman untuk mengikuti bacaan terakhir atau patokan tahun.':
-     'Berlaku untuk bacaan pertama tahun ini. Kosongkan untuk melanjutkan bacaan sebelumnya. Pengaturan bulan diutamakan.'
+     monthly?'Kosongkan halaman dan juz untuk mengikuti bacaan terakhir atau patokan tahun.':
+     'Berlaku untuk bacaan pertama tahun ini. Kosongkan halaman dan juz untuk melanjutkan bacaan sebelumnya. Pengaturan bulan diutamakan.'
    }
    v.year.oninput=refresh
    if(v.month)v.month.onchange=refresh
@@ -219,7 +225,7 @@ export function render(ctx){const back=ctx.el('back')
  function storeDay(d,cur,v){
  const prev=cur?.start||previous(base,all,d)
   v.ayat=v.ayat||''
-  v.juz=position(v.hal)
+  if(!Number.isInteger(v.juz)||v.juz<1||v.juz>30)throw Error('Isi juz 1 sampai 30.')
   if(v.hal!==cur?.hal&&v.hal<prev.hal&&prev.hal<604&&!confirm('Halaman lebih kecil dari sebelumnya. Hitung sebagai melewati khatam?'))throw Error('Silakan periksa halaman.')
   const next=all.find(x=>x.id>d)
   if(next&&v.hal!==cur?.hal&&v.hal>next.hal&&v.hal<604&&!confirm('Posisi ini melewati catatan berikutnya. Catatan berikutnya akan dihitung sebagai siklus baru. Lanjutkan?'))throw Error('Periksa kembali posisi.')
@@ -228,10 +234,10 @@ export function render(ctx){const back=ctx.el('back')
  function edit(d,cur){
  form(fmt(d),[
  ['ayat','?Ayat (opsional)','number',cur?.ayat||'',1,286],['surah','?Surah · nama atau nomor (opsional)','text',cur?.surah||''],
- ['hal','Halaman terakhir selesai dibaca','number',cur?.hal||'',1,604],['juz','Juz (otomatis)','number',cur?.juz||'',1,30]
+ ['hal','Halaman terakhir selesai dibaca','number',cur?.hal||'',1,604],['juz','Juz (1–30)','number',cur?.juz||'',1,30]
  ],v=>{
   return storeDay(d,cur,v)
- },linkJuz)
+ })
  }
  btn(a,cur?'Perbarui bacaan':'＋ Catat bacaan',()=>edit(d,cur),'primary')
  if(cur)del(a,'ngaji',d,'Hapus posisi ini dan hitung ulang selisih?')
@@ -244,10 +250,10 @@ export function render(ctx){const back=ctx.el('back')
   const name=months[+month.slice(5)-1]+' '+year
   const source=point.month?'manual':point.year?'awal tahun '+point.year:point===base?'posisi awal':'dari '+fmt(point.id)
   const line=row(summary)
-  add(line,'small','Awal '+name+' · Halaman '+point.hal+' · '+source)
+  add(line,'small','Awal '+name+' · Halaman '+point.hal+' · Juz '+savedJuz(point.hal,point.juz)+' · '+source)
   btn(line,'Edit awal bulan',()=>editOpening(month))
   if(point.month)btn(line,'Kembali otomatis',()=>{
-   if(confirm('Hapus patokan manual bulan '+name+'?'))safe(()=>save('ngaji','awal',{monthly:{[month]:null}},true))
+   if(confirm('Hapus patokan manual bulan '+name+'?'))safe(()=>save('ngaji','awal',{monthly:{[month]:null},monthlyJuz:{[month]:null}},true))
   })
  }
  const list=all.filter(x=>x.id>=span[0]&&x.id<=span.at(-1))
@@ -256,7 +262,7 @@ export function render(ctx){const back=ctx.el('back')
  const full=state.fullReadings||!ctx.F.limit
  add(summary,'small',count+' hari tercatat'+(full?' · '+sum(all,x=>x.khatam)+' khatam seluruhnya':''))
  if(!full)btn(summary,'Hitung total khatam',()=>{state.fullReadings=true;redraw()})
- add(summary,'p','Ketuk Ayat, Surah, atau Halaman untuk mengisi atau mengedit. Ketuk tanggal untuk menghapus bacaan hari itu.')
+ add(summary,'p','Ketuk Ayat, Surah, Posisi juz, atau Halaman untuk mengisi atau mengedit. Ketuk tanggal untuk menghapus bacaan hari itu.')
  add(root,'style',`#list .ngRec{max-height:49dvh;overflow:auto;margin:8px 0}
  #list .ngRec :is(td,th){padding:5px 7px;font-size:13px}
  #list .ngRec th{z-index:2}
@@ -296,8 +302,8 @@ export function render(ctx){const back=ctx.el('back')
    erase.title='Hapus bacaan '+label
    erase.setAttribute('aria-label',erase.title)
   }else dateCell.textContent=label
-  const keys=['ayat','surah',null,'hal']
-  const read=()=>({ayat:fields.ayat.value,surah:fields.surah.value,hal:fields.hal.value})
+  const keys=['ayat','surah','juz','hal']
+  const read=()=>({ayat:fields.ayat.value,surah:fields.surah.value,juz:fields.juz.value,hal:fields.hal.value})
   let tools,foot,commit,cancel
   const cols=cells.map((v,i)=>{
    const td=add(tr,'td'),k=keys[i]
@@ -307,12 +313,11 @@ export function render(ctx){const back=ctx.el('back')
    input.placeholder='-'
    input.setAttribute('aria-label',h[i+1]+' '+label)
    if(k==='surah')input.maxLength=150
-   else{input.inputMode='numeric';input.min=1;input.max=k==='hal'?604:286;input.required=k==='hal'}
+   else{input.inputMode='numeric';input.min=1;input.max=k==='hal'?604:k==='juz'?30:286;input.required=k==='hal'||k==='juz'}
    input.value=draft.get(day)?.[k]??x?.[k]??''
    input.oninput=()=>{
     draft.set(day,read())
     tools.hidden=foot.hidden=false
-    cols[2].textContent=fields.hal.validity.valid?position(+fields.hal.value):'-'
     for(const j of [4,5,6])cols[j].textContent='-'
    }
    input.onkeydown=e=>{if(e.key==='Enter'&&!tools.hidden)commit.click();if(e.key==='Escape')cancel.click()}
@@ -329,7 +334,7 @@ export function render(ctx){const back=ctx.el('back')
     for(const field of Object.values(fields))if(!field.reportValidity())return
     state.lastNg=day;commit.disabled=true
     try{
-     const write=storeDay(day,x,{hal:+v.hal,ayat:+v.ayat,surah:v.surah.trim()})
+     const write=storeDay(day,x,{hal:+v.hal,juz:+v.juz,ayat:+v.ayat,surah:v.surah.trim()})
      draft.delete(day)
      await write
     }catch(err){draft.set(day,v);redraw();alert(err.message)}
