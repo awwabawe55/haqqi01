@@ -1,7 +1,7 @@
 import {periods,dates,months} from './planner.js'
 import {mount,add,btn,box,row,metrics,pick,fmt,form,table,sum,week} from './inti.js'
 // Halaman pertama tiap juz, diikuti batas akhir eksklusif.
-const starts=[1,22,42,62,82,102,121,142,162,182,201,222,242,262,282,302,322,342,362,382,402,422,442,462,482,502,522,542,562,582,605]
+const starts=[1,...Array.from({length:29},(_,i)=>(i+1)*20+2),605]
 export const position=h=>Math.max(1,starts.findIndex(n=>n>h))
 function progress(h){
  const i=position(h)-1
