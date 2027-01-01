@@ -1,3 +1,4 @@
+import {clearSummary,readSummary,saveSummary} from './cepat.js'
 import {project,advance} from './optimasi.js'
 import {arrange} from './menu.js'
 import {mount,add,btn,row,box,form,fmt,metrics,id} from './inti.js'
@@ -26,6 +27,13 @@ const costFor=(p,k)=>p.xpCosts?.[k]??(k==='jurnal'?p.xpMiss??2:costs[k])
 const threshold=(p,k)=>p.xpThresholds?.[k]??50
 const stages=p=>p.xpStages||[25,50,75]
 const tierKeys=k=>['tasbih','ngaji'].includes(k)?[k+'Half',k]:[k,k+'Full']
+// Data snapshot tidak berubah. Pakai ulang hasil per menu saat menu lain berubah.
+const sourceCache=new WeakMap()
+function perMenu(rows,compute){
+ if(!versions.has(rows))return compute()
+ if(!sourceCache.has(rows))sourceCache.set(rows,compute())
+ return sourceCache.get(rows)
+}
 export function score(data,today,p={}){
  const rates={...points,...p.xpRates},off=new Set(p.xpOff||[])
  const days=new Map(),totals=Object.fromEntries(Object.keys(baseLabels).map(k=>[k,0]))
@@ -41,15 +49,18 @@ export function score(data,today,p={}){
   const base=!total||n<=0?0:n>=total?rates[full]:n*100>=total*threshold(p,k)?rates[mid]:0
   award(d,k,base+extra)
  }
- const tas=new Map()
- for(const x of data.tasbih)if(+x.target>0)for(const d of Object.keys(x)){
-  if(+x[d]>0&&/^\d{4}-\d{2}-\d{2}$/.test(d)){
-   const old=tas.get(d)
-   if(!old||x[d]/x.target>old[0]/old[1])tas.set(d,[+x[d],+x.target])
+ const tas=perMenu(data.tasbih,()=>{
+  const tas=new Map()
+  for(const x of data.tasbih)if(+x.target>0)for(const d of Object.keys(x)){
+   if(+x[d]>0&&/^\d{4}-\d{2}-\d{2}$/.test(d)){
+    const old=tas.get(d)
+    if(!old||x[d]/x.target>old[0]/old[1])tas.set(d,[+x[d],+x.target])
+   }
   }
- }
+  return tas
+ })
  for(const [d,pair] of tas)ratio(d,'tasbih',...pair)
- for(const x of calculate(data.ngaji))ratio(x.id,'ngaji',x.pages,p.target||20,x.khatam*rates.khatam)
+ for(const x of perMenu(data.ngaji,()=>calculate(data.ngaji).map(({id,pages,khatam})=>({id,pages,khatam}))))ratio(x.id,'ngaji',x.pages,p.target||20,x.khatam*rates.khatam)
  for(const x of data.jurnal)if(x.note?.trim()||x.answers?.some(q=>String(q.answer??'').trim()))award(x.id,'jurnal',rates.jurnal)
  // One creation award per date, one completion per current document.
  const ideaDays=new Map()
@@ -73,12 +84,15 @@ export function score(data,today,p={}){
   award(d,'note',(a.created?rates.note:0)+a.done*rates.noteDone)
  }
  for(const [d,a] of ideaDays)if(days.get(d)?.parts.note)days.get(d).idea=a
- const tasks=new Map()
- for(const x of data.kegiatan){
-  const a=tasks.get(x.date)||[0,0]
-  a[1]++;if(x.status==='Selesai')a[0]++
-  tasks.set(x.date,a)
- }
+ const tasks=perMenu(data.kegiatan,()=>{
+  const tasks=new Map()
+  for(const x of data.kegiatan){
+   const a=tasks.get(x.date)||[0,0]
+   a[1]++;if(x.status==='Selesai')a[0]++
+   tasks.set(x.date,a)
+  }
+  return tasks
+ })
  for(const [d,a] of tasks)ratio(d,'kegiatan',...a)
  for(const k of ['ibadah','checklist']){
   if(!off.has(k))for(const [d,n,total] of completion(data,k))ratio(d,k,n,total)
@@ -404,13 +418,93 @@ export function xpSubscribe(ctx,k,col,state,next,error){
   if(checks.get(k)===check)checks.delete(k)
  }
 }
+// Ringkasan kecil untuk 12 bulan aktif terakhir. Target tidak punya tanggal capaian.
+const summaries=new WeakMap()
+function monthly(history){
+ if(summaries.has(history))return summaries.get(history)
+ const rows=[]
+ for(const a of history){
+  const month=a.date.slice(0,7)
+  if(rows.at(-1)?.[0]!==month){
+   if(rows.length===12)break
+   rows.push([month,0,0])
+  }
+  const r=rows.at(-1)
+  for(const n of Object.values(a.parts))r[n<0?2:1]+=n
+ }
+ summaries.set(history,rows)
+ return rows
+}
+function monthPanel(root,rows){
+ if(!rows.length)return
+ const panel=add(root,'details','','hbox')
+ add(panel,'summary','XP aktivitas per bulan')
+ add(panel,'small','12 bulan aktif terakhir, termasuk bonus konsistensi dan potongan harian. Target dan penyesuaian manual dihitung terpisah.')
+ for(const [m,gain,loss] of rows){
+  const line=row(panel)
+  add(line,'span',new Date(m+'-01T12:00Z').toLocaleDateString('id-ID',{month:'long',year:'numeric',timeZone:'Asia/Jakarta'})).style.flex='1'
+  add(line,'small',signed(gain)+' / '+signed(loss))
+  add(line,'strong',signed(gain+loss)+' XP')
+ }
+}
+function showBadges(root,best){
+  const badges=box(root,'Lencana konsistensi'),line=row(badges)
+  for(const n of milestones){
+   const earned=best>=n
+   const b=add(line,'span',(earned?'✓ ':'')+n+' hari')
+   b.style.cssText='border:1px solid #859d9366;border-radius:18px;padding:6px 10px;font-size:13px;'+(earned?'background:#19654d;color:white':'')
+   b.title=earned?'Diraih':'Belum diraih'
+  }
+  add(badges,'p','Dapatkan XP dari setidaknya satu aktivitas harian untuk melanjutkan hitungan. Jika satu hari penuh terlewat, hitungan dimulai lagi dari 1. Lencana yang sudah diraih tetap terlihat.')
+}
+function overview(root,xp,daily,streak,best){
+ const level=Math.floor(xp/500)+1,remaining=500-xp%500
+  const hero=box(root,'Level '+level+' · '+titles[Math.min(level-1,9)])
+  add(hero,'strong',xp.toLocaleString('id-ID')+' XP')
+  add(hero,'small',' · Naik satu level setiap 500 XP')
+  const bar=add(hero,'progress');bar.max=500;bar.value=xp%500
+  bar.style.cssText='display:block;width:100%;height:12px;accent-color:#248064;margin:8px 0'
+  bar.setAttribute('aria-label','Progres level')
+  add(hero,'small',remaining+' XP lagi menuju level '+(level+1))
+  metrics(root,[['XP aktivitas hari ini',daily],['Berturut-turut',streak+' hari'],['Rekor terlama',best+' hari']])
+}
 export function render(ctx){
+ const {F,user,db}=ctx
+ const s=readSummary(user.uid,ctx.date())
+ if(!s||F.hasCollection?.(F.collection(db,'users',user.uid,'xpManual')))return fullView(ctx)
+ const root=ctx.el('list')
+ let stop,closed=false
+ function open(){
+  if(closed||stop||!ctx.active())return
+  window.removeEventListener('haqqiday',open)
+  clearSummary()
+  root.replaceChildren()
+  stop=fullView(ctx)
+ }
+ ctx.msg('')
+ root.replaceChildren()
+ const top=row(root)
+ btn(top,'Perbarui XP & buka detail',open,'primary')
+ add(root,'small','Ringkasan terakhir pukul '+new Date(s.time).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Jakarta'})+'. Buka detail untuk melihat perubahan dari perangkat lain, catatan, bonus dan pengaturan XP.')
+ overview(root,s.xp,s.daily,s.streak,s.best)
+ monthPanel(root,s.months)
+ showBadges(root,s.best)
+ const detail=box(root,'Total XP per menu')
+ const labels=sourceLabels(ctx.menuDefaults,F.cachedPreferences?.(F.collection(db,'users',user.uid,'preferensi'))?.menuUtama)
+ Object.keys(baseLabels).forEach((k,i)=>{
+  const line=row(detail)
+  add(line,'span',labels[k]).style.flex='1'
+  add(line,'strong',s.menus[i]==null?'Nonaktif':s.menus[i].toLocaleString('id-ID')+' XP')
+ })
+ window.addEventListener('haqqiday',open)
+ return ()=>{closed=true;window.removeEventListener('haqqiday',open);stop?.()}
+}
+function fullView(ctx){
  return mount({...ctx,fullHistory:true,xpRows,xpQuery,splitXP,xpSubscribe},[...keys,'xpManual'],({root,data,save,state,redraw,safe})=>{
   const p=data.preferensi.find(x=>x.id==='utama')||{},today=ctx.date()
   const entries=ledger(data.xpManual)
   const {xp,streak,best,targets,logged,doneIdeas,cuts,adjust,totals,history,rates,off}=withManual(cachedScore(ctx.F,data,today,p),entries,today,p)
   const labels=sourceLabels(ctx.menuDefaults,p.menuUtama)
-  const level=Math.floor(xp/500)+1,remaining=500-xp%500
   const top=row(root)
   btn(top,'Catatan',()=>form('Catatan pencapaian',[['note','?Refleksi dan rencana pribadi','textarea',p.xpNote||'']],v=>save('preferensi','utama',{xpNote:v.note},true)),'primary')
   manualPanel(root,top,entries,today,labels,off,p,state,redraw,save,safe,ctx.F)
@@ -495,26 +589,19 @@ export function render(ctx){
    const hint=k==='note'?'Catat +'+rates.note+' / hari · Selesai +'+rates.noteDone+' / ide':k==='target'?stages(p).concat(100).map((n,i)=>n+'% +'+rates[i===3?k:'target'+(i+1)]).join(' · '):k==='jurnal'?'Terisi +'+rates[k]:k==='bonus'?'Bonus hari berturut-turut':'Mulai '+threshold(p,k)+'% → '+rates[mid]+' XP · 100% → '+rates[full]+' XP'
    add(line,'small',off.has(k)?'Nonaktif':hint+(costFor(p,k)?' · Potongan '+costFor(p,k)+' XP':' · Tanpa potongan')).style.flex='1 1 150px'
   }
-  const hero=box(root,'Level '+level+' · '+titles[Math.min(level-1,9)])
-  add(hero,'strong',xp.toLocaleString('id-ID')+' XP')
-  add(hero,'small',' · Naik satu level setiap 500 XP')
-  const bar=add(hero,'progress');bar.max=500;bar.value=xp%500
-  bar.style.cssText='display:block;width:100%;height:12px;accent-color:#248064;margin:8px 0'
-  bar.setAttribute('aria-label','Progres level')
-  add(hero,'small',remaining+' XP lagi menuju level '+(level+1))
-  metrics(root,[['XP aktivitas hari ini',history[0]?.date===today?history[0].xp:0],['Berturut-turut',streak+' hari'],['Rekor terlama',best+' hari']])
+  const daily=history[0]?.date===today?history[0].xp:0
+  const months=monthly(history)
+  overview(root,xp,daily,streak,best)
+  monthPanel(root,months)
+  if(globalThis.navigator?.onLine&&!globalThis.haqqiPending?.()&&!Array.from(state.xpChecks?.values()||[]).some(c=>c.busy)){
+   const menus=Object.keys(baseLabels).map(k=>off.has(k)?null:totals[k]-cuts[k]+adjust[k])
+   saveSummary(ctx.user.uid,{version:1,day:today,xp,daily,streak,best,menus,months})
+  }
   if(p.xpNote){
    const note=box(root,'Catatan')
    add(note,'div',p.xpNote).style.cssText='white-space:pre-wrap;overflow-wrap:anywhere'
   }
-  const badges=box(root,'Lencana konsistensi'),line=row(badges)
-  for(const n of milestones){
-   const earned=best>=n
-   const b=add(line,'span',(earned?'✓ ':'')+n+' hari')
-   b.style.cssText='border:1px solid #859d9366;border-radius:18px;padding:6px 10px;font-size:13px;'+(earned?'background:#19654d;color:white':'')
-   b.title=earned?'Diraih':'Belum diraih'
-  }
-  add(badges,'p','Dapatkan XP dari setidaknya satu aktivitas harian untuk melanjutkan hitungan. Jika satu hari penuh terlewat, hitungan dimulai lagi dari 1. Lencana yang sudah diraih tetap terlihat.')
+  showBadges(root,best)
   const detail=box(root,'Total XP per menu')
   for(const [k,label] of Object.entries(labels)){
    const r=row(detail)

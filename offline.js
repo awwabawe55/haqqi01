@@ -1,3 +1,4 @@
+import {clearSummary} from './cepat.js'
 // Data akun dikelola Firestore. Cache Storage hanya berisi berkas publik.
 const consent='haqqi-hybrid-v1'
 let connected=false,enabled=false, user=false, pending=0, preparing, ready=false, failure='', checking=false
@@ -90,6 +91,7 @@ function refresh(){
  paint()
 }
 function track(p){
+ clearSummary()
  pending++;paint()
  const finish=()=>{pending--;paint()}
  p.then(finish,finish)
@@ -123,6 +125,7 @@ export function connectHybrid(sdk,app){
  window.addEventListener('offline',paint)
  let token=0
  function account(active){
+  if(!active)clearSummary()
   const current=++token
   connected=false;user=active;checking=enabled&&active
   if(checking)sdk.waitForPendingWrites(db).then(()=>{if(token===current){checking=false;paint()}},()=>{if(token===current)paint()})

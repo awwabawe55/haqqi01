@@ -1,3 +1,4 @@
+import {clearSummary} from './cepat.js'
 import {offlinePanel} from './offline.js'
 import {arrange,clearMenuCache} from './menu.js'
 import {updatePanel} from './pembaruan.js'
@@ -104,6 +105,7 @@ export async function clearSession(ctx,button){
    if(!ctx.active()||blocked())return
   }
   clearMenuCache()
+  clearSummary()
   location.reload()
  }catch{
   if(ctx.active())alert('Cache belum dihapus. Tunggu sinkronisasi dan coba lagi.')

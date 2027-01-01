@@ -26,6 +26,7 @@ export function session(sdk){
    entry={key,listeners:new Set([listener])}
    cache.set(key,entry)
    entry.stop=sdk.onSnapshot(collection,s=>{
+    if(entry.long&&entry.last&&!entry.listeners.size)clearSummary()
     if(entry.listeners.size)advance(entry.last,s)
     entry.last=s
     for(const l of entry.listeners)l.next(s)
@@ -53,5 +54,24 @@ export function session(sdk){
  }
  // Hanya langganan koleksi utuh, tidak termasuk hasil kueri terbatas.
  const hasCollection=col=>!!col.path&&cache.has(col.path)
- return {api:{...sdk,onSnapshot,sharedRanges:true,hasCollection},clear(){for(const e of cache.values())drop(e)}}
+ return {api:{...sdk,onSnapshot,sharedRanges:true,hasCollection,cachedPreferences:col=>cache.get(col.path)?.last?.docs.find(d=>d.id==='utama')?.data()},clear(){for(const e of cache.values())drop(e)}}
+}
+
+// Ringkasan per tab. Tidak menyimpan teks, catatan, atau dokumen pengguna.
+const summaryKey=()=> 'haqqi-xp-summary:'+new URL('./',location.href).pathname
+export function clearSummary(){
+ try{sessionStorage.removeItem(summaryKey())}catch{}
+}
+export function saveSummary(uid,summary){
+ try{sessionStorage.setItem(summaryKey(),JSON.stringify({uid,time:Date.now(),...summary}))}catch{}
+}
+export function readSummary(uid,day){
+ try{
+  const s=JSON.parse(sessionStorage.getItem(summaryKey()))
+  const age=Date.now()-s.time
+  if(s.uid===uid&&s.day===day&&age>=0&&age<3600000&&s.version===1&&
+   [s.xp,s.streak,s.best,s.daily].every(Number.isFinite)&&Array.isArray(s.menus)&&
+   s.menus.every(n=>n===null||Number.isFinite(n))&&Array.isArray(s.months)&&
+   s.months.every(r=>Array.isArray(r)&&/^\d{4}-\d{2}$/.test(r[0])&&r.slice(1).every(Number.isFinite)))return s
+ }catch{}
 }
