@@ -210,11 +210,17 @@ export function render(ctx){const back=ctx.el('back')
  const editBase=()=>editOpening()
  if(!base){add(root,'p','Isi posisi terakhir sebelum pencatatan pertama. Patokan ini cukup diisi sekali.');const actions=row(root);btn(actions,'Atur posisi awal',editBase,'primary');btn(actions,'Atur target ngaji',editTarget);return}
  const top=row(root)
- pick(top,'date',d,v=>{state.date=v;state.recap=null;redraw()},ctx.date()).min=base.date
- btn(top,'Hari ini',()=>{state.date=ctx.date();state.recap=null;redraw()})
+ const today=ctx.date(),tomorrow=earlier(today,-1)
+ function selectDay(value){
+  state.date=value;state.recap=null;state.lastNg=value;redraw()
+ }
+ pick(top,'date',d,selectDay,tomorrow).min=base.date
+ btn(top,'Hari ini',()=>selectDay(today))
+ btn(top,'Besok',()=>selectDay(tomorrow))
  btn(top,'Posisi awal',editBase)
  btn(top,'Atur target ngaji',editTarget)
  if(d<base.date){add(root,'p','Pencatatan dimulai '+fmt(base.date));return}
+ if(d===tomorrow)add(root,'small','Besok · '+fmt(d)+' · XP dihitung mulai besok.')
  metrics(root,[['Jumlah halaman',cur?.pages||0],['Jumlah juz',cur?.juzDiff||0],['Target '+target+' halaman',Math.round((cur?.pages||0)*100/target)+'%']])
  const b=box(root,'Posisi bacaan')
  const prior=prev===base?[]:[prev]
@@ -243,7 +249,7 @@ export function render(ctx){const back=ctx.el('back')
  if(cur)del(a,'ngaji',d,'Hapus posisi ini dan hitung ulang selisih?')
  const summary=box(root,'Rekap')
  const period=state.recap??={date:d,mode:state.ngMode||'Bulanan'}
- const span=periods(summary,period,ctx,()=>{state.ngMode=period.mode;redraw()},undefined,'Bulanan',ctx.date())
+ const span=periods(summary,period,ctx,()=>{state.ngMode=period.mode;redraw()},undefined,'Bulanan',tomorrow)
  const month=period.date.slice(0,7),year=month.slice(0,4)
  if(period.mode==='Bulanan'&&month>=(base.date||'').slice(0,7)){
   const openingDay=month+'-01',point=previous(base,all,openingDay)
@@ -283,15 +289,14 @@ export function render(ctx){const back=ctx.el('back')
  const lookup=new Map(list.map(x=>[x.id,x]))
  const wrap=add(summary,'div','','hscroll ngRec'),t=add(wrap,'table'),head=add(t,'tr')
  h.forEach(v=>add(head,'th',v))
- const today=ctx.date()
  let focus
  for(const day of span){
   const x=lookup.get(day),tr=add(t,'tr','',day===today?'ngDay':'')
-  const label=fmt(day)
+  const label=fmt(day)+(day===tomorrow?' · Besok':'')
   const dateCell=add(tr,'td')
   const cells=x?[x.ayat||'-',x.surah||'-',x.juz,x.hal,x.pages,x.juzDiff,x.khatam]:Array(7).fill('-')
   const fields={},draft=state.drafts??=new Map()
-  const allowed=day>=base.date&&day<=today
+  const allowed=day>=base.date&&day<=tomorrow
   if(x){
    const erase=btn(dateCell,label,()=>{
     if(confirm('Hapus seluruh bacaan '+label+' dan hitung ulang selisih?')){
