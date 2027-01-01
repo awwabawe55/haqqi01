@@ -149,19 +149,21 @@ export function render(ctx){const back=ctx.el('back')
  function editOpening(month=''){
   const monthly=!!month,initial=month||d.slice(0,4)
   const firstYear=base?.date?.slice(0,4),today=ctx.date()
-  const years=Array.from({length:+today.slice(0,4)-Number(firstYear||1900)+1},(_,i)=>String(+today.slice(0,4)-i))
-  const fields=[['year','Tahun',years,initial.slice(0,4)]]
+  const fields=[['year','Tahun','text',initial.slice(0,4)]]
   if(monthly)fields.push(['month','Bulan',months.map((name,i)=>({key:String(i+1).padStart(2,'0'),name})),month.slice(5)])
   fields.push(['hal','?Halaman terakhir yang sudah dibaca (0–604)','number','',0,604],['juz','?Juz otomatis','number','',1,30])
   const key=v=>v.year+(monthly?'-'+v.month:'')
   const rootYear=k=>!monthly&&(!base||k===firstYear)
   const group=monthly?'monthly':'yearly'
   const stored=k=>rootYear(k)?base?.hal:base?.[group]?.[k]
-  const valid=k=>!monthly||(k>=base.date.slice(0,7)&&k<=today.slice(0,7))
+  const valid=k=>/^\d{4}$/.test(k.slice(0,4))&&+k.slice(0,4)>=1900&&+k.slice(0,4)<=9998&&
+   (monthly?/^\d{4}-(0[1-9]|1[0-2])$/.test(k):k.length===4)
+  const earlierStart=k=>base&&(monthly?k<base.date.slice(0,7):k<firstYear)
   let inputs
   form(monthly?'Posisi awal bulan':'Posisi awal tahun',fields,v=>{
    const k=key(v)
-   if(!valid(k))throw Error('Pilih bulan dalam masa pencatatan.')
+   if(!valid(k))throw Error('Ketik tahun dengan 4 angka antara 1900 dan 9998.')
+   if(!base&&k>today.slice(0,4))throw Error('Pilih tahun mulai hingga tahun ini dahulu.')
    const hal=inputs.hal.value===''?null:v.hal
    if(rootYear(k)&&hal===null)throw Error('Isi halaman awal. Gunakan 0 jika belum mulai.')
    if((stored(k)??null)===hal)return
@@ -169,9 +171,23 @@ export function render(ctx){const back=ctx.el('back')
    if(first&&hal>first.hal&&hal<604&&(monthly||base.monthly?.[first.id.slice(0,7)]==null)&&
     !confirm('Halaman awal melebihi bacaan pertama. Hitung sebagai melewati khatam?'))throw Error('Periksa halaman awal.')
    const patch=rootYear(k)?{date:base?.date||k+'-01-01',hal,juz:position(hal)}:{[group]:{[k]:hal}}
+   if(earlierStart(k)&&hal!==null){
+    const date=k+(monthly?'-01':'-01-01')
+    if(!confirm('Majukan tanggal mulai ke '+fmt(date)+'? Patokan tahun '+firstYear+' tetap disimpan.'))throw Error('Tanggal mulai belum diubah.')
+    patch.date=date
+    if(k.slice(0,4)<firstYear){
+     patch.yearly={[firstYear]:base.hal}
+     patch.hal=monthly?0:hal
+     patch.juz=position(patch.hal)
+    }
+   }
    return save('ngaji','awal',patch,true)
   },v=>{
    inputs=v
+   v.year.inputMode='numeric'
+   v.year.maxLength=4
+   v.year.pattern='[0-9]{4}'
+   v.year.placeholder='Contoh 2028'
    linkJuz(v)
    const hint=add(v.juz.parentElement,'small')
    const refresh=()=>{
@@ -180,12 +196,12 @@ export function render(ctx){const back=ctx.el('back')
     v.hal.value=String(stored(k)??(rootYear(k)?0:''))
     v.hal.placeholder=rootYear(k)?'0':'Otomatis'
     v.hal.oninput()
-    hint.textContent=!valid(k)?'Pilih bulan sejak awal pencatatan hingga bulan ini.':
+    hint.textContent=!valid(k)?'Ketik tahun 4 angka (1900–9998).':
      rootYear(k)?'Isi 0 jika belum mulai membaca.':
      monthly?'Kosongkan halaman untuk mengikuti bacaan terakhir atau patokan tahun.':
      'Berlaku untuk bacaan pertama tahun ini. Kosongkan untuk melanjutkan bacaan sebelumnya. Pengaturan bulan diutamakan.'
    }
-   v.year.onchange=refresh
+   v.year.oninput=refresh
    if(v.month)v.month.onchange=refresh
    refresh()
   })
