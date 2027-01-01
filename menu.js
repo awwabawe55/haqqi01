@@ -30,12 +30,40 @@ export function bindMenus(pages,names,containers,onTitle){
   }
   onTitle()
  }
- function listen(user,F,db){
-  apply(null)
-  if(!user)return
-  return F.onSnapshot(F.collection(db,'users',user.uid,'preferensi'),snap=>{
-   apply(snap.docs.find(x=>x.id==='utama')?.data().menuUtama)
-  },()=>apply(null))
+ function listen(user,F,db,show=()=>{}){
+  if(!user){clearMenuCache();apply(null);show();return}
+  // Hanya baca setelah pemeriksaan pemilik. Nama dirender sebagai teks.
+  let cached,active=true,timer
+  try{
+   const saved=JSON.parse(localStorage.getItem(menuKey()))
+   if(saved?.uid===user.uid&&Array.isArray(saved.items))cached=saved.items
+   else if(saved)clearMenuCache()
+  }catch{}
+  function finish(){clearTimeout(timer);show()}
+  apply(cached)
+  if(cached)finish()
+  else timer=setTimeout(finish,2000)
+  const stop=F.onSnapshot(F.collection(db,'users',user.uid,'preferensi'),snap=>{
+   if(!active)return
+   const doc=snap.docs.find(x=>x.id==='utama')
+   if(!doc&&snap.metadata?.fromCache)return
+   const before=last
+   apply(doc?.data().menuUtama)
+   if(!cached||last!==before){
+    cached=JSON.parse(last)
+    try{localStorage.setItem(menuKey(),JSON.stringify({uid:user.uid,items:cached}))}catch{}
+   }
+   finish()
+  },err=>{
+   if(!active)return
+   if(err?.code==='permission-denied'){clearMenuCache();apply(null)}
+   finish()
+  })
+  return ()=>{active=false;clearTimeout(timer);stop()}
  }
  return {defaults,listen}
+}
+const menuKey=()=>'haqqi-menu-v1:'+new URL('./',location.href).pathname
+export function clearMenuCache(){
+ try{localStorage.removeItem(menuKey())}catch{}
 }

@@ -4,7 +4,7 @@ import {nasihat} from './nasihat.js'
 import {navigasi} from './navigasi.js'
 import {session} from './cepat.js'
 let live,stopMenus,offAdvice,attachHistory=historySession()
-try{document.documentElement.dataset.theme=localStorage.getItem("haqqi-theme")||"terang"}catch{}
+
 
 const el=id=>document.getElementById(id),msg=s=>el('msg').textContent=s,day=el('day'),login=el('login')
 const jakarta=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Jakarta'})
@@ -215,12 +215,12 @@ function ready(u,fire,store){
  el('accountLabel').textContent=u?'Masuk sebagai '+(u.email||u.displayName||'pengguna'):''
  F=live.api
  db=store
- stopMenus=menus.listen(u,F,db)
+ stopMenus=menus.listen(u,F,db,window.finishStart)
  offAdvice=nasihat(el,u,F,db)
  show(route())
 }
 el('back').onclick=()=>navigate(-1)
 show(route())
 login.onclick=()=>msg('Firebase sedang dimuat. Coba lagi sebentar.')
-import('./firebase.js').then(m=>m.connect({el,msg,login,ready}))
- .catch(()=>msg('Firebase gagal dimuat. Periksa koneksi lalu muat ulang HAQQI.'))
+import('./firebase.js').then(m=>m.connect({el,msg:s=>{window.finishStart?.();msg(s)},login,ready}))
+ .catch(()=>{window.finishStart?.();msg('Firebase gagal dimuat. Periksa koneksi lalu muat ulang HAQQI.')})

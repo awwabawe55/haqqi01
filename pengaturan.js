@@ -1,5 +1,5 @@
 import {offlinePanel} from './offline.js'
-import {arrange} from './menu.js'
+import {arrange,clearMenuCache} from './menu.js'
 import {updatePanel} from './pembaruan.js'
 import {mount,add,btn,box} from './inti.js'
 
@@ -103,6 +103,7 @@ export async function clearSession(ctx,button){
    for(const key of await caches.keys())if(key.startsWith(prefix))await caches.delete(key)
    if(!ctx.active()||blocked())return
   }
+  clearMenuCache()
   location.reload()
  }catch{
   if(ctx.active())alert('Cache belum dihapus. Tunggu sinkronisasi dan coba lagi.')

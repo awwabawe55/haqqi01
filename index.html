@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="id">
+<html lang="id" data-start>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -8,8 +8,9 @@
 <link rel="apple-touch-icon" href="./icon-192.png">
 <link rel="icon" href="./icon-192.png">
 <title>HAQQI · Personal Life Management</title>
-<meta name="haqqi-version" content="5.36.2">
+<meta name="haqqi-version" content="5.37.0">
 <script>
+try{document.documentElement.dataset.theme=localStorage.getItem('haqqi-theme')==='gelap'?'gelap':'terang'}catch{}
 const release=document.querySelector('meta[name="haqqi-version"]').content
 if('serviceWorker' in navigator){
  window.addEventListener('load',async()=>{
@@ -165,6 +166,10 @@ main>#home:not([hidden]){display:flex;flex-direction:column;flex:1 0 auto}
 #hqHistory button{display:grid;place-items:center;padding:0;width:36px;height:34px;border:none;background:transparent;color:var(--navFg);box-shadow:none;transform:none;touch-action:manipulation}
 #hqHistory button:disabled{opacity:.28;cursor:default}
 #panel:has(#hqHistory) #list{clear:both}
+
+#startStatus{display:none}
+html[data-start] #startStatus{display:block;margin:1rem 0;font:14px system-ui}
+html[data-start] :is(#home,#accountRow,#panel,#hqBar,#msg,#pesan){visibility:hidden}
 </style></head>
 <body>
 <main>
@@ -176,12 +181,19 @@ main>#home:not([hidden]){display:flex;flex-direction:column;flex:1 0 auto}
 <div id="pesan" hidden>
 <label><textarea id="teksPesan" dir="auto" rows="1" maxlength="1000" aria-label="Nasihat pribadi" placeholder="Ketuk untuk menulis nasihat…"></textarea></label>
 <small id="statusPesan" role="status"></small></div>
+<div id="startStatus" role="status">Memuat HAQQI…</div>
 <p id="msg" role="status"></p>
 <div id="home"><button hidden id="updateHaqqi" class="primary"></button><h2>Menu utama</h2><nav id="grid" aria-label="Menu utama"></nav></div>
 <div id="panel" hidden><div class="row"><button id="back"></button><input type="date" id="day" aria-label="Tanggal rekap"></div><h2 id="title"></h2><div id="list"></div><button id="add">＋ Tambah dzikir</button></div>
 <noscript>Aktifkan JavaScript untuk membuka menu.</noscript>
 </main>
 <script type="module">
+// Batas tunggu hanya jika koneksi macet.
+const fallback=setTimeout(()=>document.documentElement.removeAttribute('data-start'),8000)
+window.finishStart=()=>{
+ clearTimeout(fallback)
+ document.documentElement.removeAttribute('data-start')
+}
 import('./pembaruan.js').catch(()=>{
  const button=document.getElementById('updateHaqqi')
  button.hidden=false
@@ -190,6 +202,7 @@ import('./pembaruan.js').catch(()=>{
 })
 import('./dashboard.js').catch(()=>{
  document.getElementById('msg').textContent='HAQQI belum bisa dibuka. Periksa koneksi lalu muat ulang aplikasi.'
+ window.finishStart()
  document.getElementById('login').disabled=true
 })
 </script>
