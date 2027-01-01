@@ -214,20 +214,36 @@ export function render({el,msg,user,db,F,historyUI}){
  }
  const short=new Intl.DateTimeFormat('id-ID',{day:'numeric',month:'short',year:'numeric',timeZone:'Asia/Jakarta'})
  const format=new Intl.DateTimeFormat('id-ID',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',timeZone:'Asia/Jakarta'})
+ let partial=!!F.limit,stop=()=>{},limit=40,lastFilter
+ const loadAll=button(overview,'Muat semua ide dan catatan',expand)
+ loadAll.hidden=!partial
+ function expand(){
+  if(!partial||closed)return
+  partial=false;loadAll.hidden=true;loading=true
+  stop()
+  stop=F.onSnapshot(notes,receive,failed)
+ }
+ const more=button(overview,'Tampilkan lagi',()=>{limit+=40;draw()})
+ more.hidden=true
  function draw(){
   const q=search.value.trim().toLowerCase()
+  if(partial&&(q||selected!=='all'&&selected!=='pinned'||stageFilter.value||rankFilter.value||catFilter.value))expand()
   const matches=rows.filter(r=>isNote(r)===plain&&(selected==='all'||(selected==='pinned'?r.pinned:r.folder===selected))&&
    (!stageFilter.value||r.ideaStage===stageFilter.value)&&(!rankFilter.value||r.ideaRank===rankFilter.value)&&
    (!catFilter.value||r.ideaCategory===catFilter.value)&&(!q||[r.title,r.body,r.ideaNext,r.ideaCategory].join(' ').toLowerCase().includes(q)))
   grid.replaceChildren()
   const noun=plain?'catatan':'ide'
   summary.textContent=loading?'Memuat…':!matches.length?(rows.some(r=>isNote(r)===plain)?'Tidak ada '+noun+' yang cocok.':'Belum ada '+noun+'. Ketuk '+addEntry.textContent+' untuk mulai menulis.'):matches.length+' '+noun+' · '+matches.filter(x=>x.pinned).length+' disematkan'
-  for(const r of matches){
+  if(partial&&!loading&&selected==='all')summary.textContent='Terbaru dan disematkan · '+matches.length+' '+noun
+  const filter=JSON.stringify([plain,selected,q,stageFilter.value,rankFilter.value,catFilter.value])
+  if(lastFilter!==filter){limit=40;lastFilter=filter}
+  more.hidden=matches.length<=limit
+  for(const r of matches.slice(0,limit)){
    const card=make(grid,'article','','ntCard'+(r.pinned?' ntPinned':''))
    if(names.has(r.folder))make(card,'div',names.get(r.folder),'ntBadge')
    const read=button(card,'',()=>open(r),'ntRead')
    if(r.title)make(read,'b',r.title).dir='auto'
-   if(r.body||!r.title)make(read,'span',r.body||'Tanpa judul').dir='auto'
+   if(r.body||!r.title)make(read,'span',r.body?.length>600?r.body.slice(0,600)+'…':r.body||'Tanpa judul').dir='auto'
    const info=[r.ideaStage,r.ideaRank&&'Prioritas '+r.ideaRank.toLowerCase(),r.ideaCategory].filter(Boolean)
    if(info.length)make(read,'div',info.join(' · '),'ideaInfo')
    if(r.ideaNext)make(read,'div','→ '+r.ideaNext,'ideaNext')
@@ -352,7 +368,8 @@ export function render({el,msg,user,db,F,historyUI}){
   options(current?.folder)
   if(!current)draw()
  },()=>{if(!closed)msg('Folder gagal dimuat. Catatan tetap bisa dibuka.')})
- const stop=F.onSnapshot(notes,s=>{
+ function receive(s){
+  if(closed)return
   loading=false
   rows=s.docs.map(doc=>({...doc.data(),ref:doc.ref})).sort((a,b)=>Number(b.pinned)-Number(a.pinned)||b.updated-a.updated)
   if(current&&F.hybrid&&!navigator.onLine&&current.pending&&!current.dirty){
@@ -364,6 +381,24 @@ export function render({el,msg,user,db,F,historyUI}){
   }
   categories()
   if(!current)draw()
- },()=>msg('Catatan gagal dimuat. Periksa koneksi dan izin Firestore.'))
+ }
+ function failed(){
+  if(!closed)msg('Catatan gagal dimuat. Periksa koneksi dan izin Firestore.')
+ }
+ if(partial){
+  const parts=new Map()
+  const listen=(key,...args)=>F.onSnapshot(F.query(notes,...args),s=>{
+   if(closed||!partial)return
+   parts.set(key,s.docs)
+   if(parts.size===2){
+    const both=new Map()
+    for(const docs of parts.values())for(const d of docs)both.set(d.id,d)
+    receive({docs:[...both.values()]})
+   }
+  },failed,notes.path+'@!'+key)
+  const latest=listen('latest',F.orderBy('updated','desc'),F.limit(40))
+  const pins=listen('pins',F.where('pinned','==',true))
+  stop=()=>{latest();pins()}
+ }else stop=F.onSnapshot(notes,receive,failed)
  return ()=>{if(!busy)flush();closed=true;stopFolders();stop();document.querySelector('.hdialog')?.close();el('back').textContent='';el('login').removeEventListener('click',guard,true);clearTimeout(timer);el('back').removeEventListener('click',guard,true);window.removeEventListener('haqqi-leave',protect);window.removeEventListener('beforeunload',leave);document.removeEventListener('visibilitychange',leave)}
 }

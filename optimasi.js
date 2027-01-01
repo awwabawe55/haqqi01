@@ -12,12 +12,12 @@ export function covering(cache,scope){
  const [lo,hi]=bounds(period)
  let source=cache.get(path)
  for(const [key,entry] of cache){
-  if(!key.startsWith(path+'@'))continue
+  if(!key.startsWith(path+'@')||key.startsWith(path+'@!'))continue
   const [a,b]=bounds(key.slice(i+1))
   if(a<=lo&&b>=hi){source=entry;break}
  }
  if(!source)return
- const tasks=path.endsWith('/kegiatan')
+ const tasks=path.endsWith('/kegiatan')||path.endsWith('/keuangan')
  return {source,select(snapshot){
   const rows=[]
   for(const doc of snapshot.docs){

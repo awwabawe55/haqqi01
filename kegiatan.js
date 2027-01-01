@@ -13,7 +13,7 @@ export function yearSheets(rows,year){
  return Object.fromEntries(months.map((name,i)=>[name,[taskHeaders,...rows.filter(x=>x.date.startsWith(year+'-'+String(i+1).padStart(2,'0'))).sort(order).map(taskRow)]]))
 }
 export function render(ctx){
- let pending=[],off,failed=false,token=0
+ let watched, pending=[],off,failed=false,token=0
  function detach(){
   token++
   off?.()
@@ -22,17 +22,27 @@ export function render(ctx){
  function watch(enabled,redraw){
   const {F,db,user}=ctx
   if(!enabled){if(off)detach();return}
+  const day=ctx.date()
+  if(off&&day!==watched)detach()
   if(off||!F.query)return
+  watched=day
   const generation=++token,col=F.collection(db,'users',user.uid,'kegiatan')
-  // Satu filter status agar tidak memerlukan indeks gabungan.
-  const q=F.query(col,F.where('status','in',['Belum mulai','Dalam proses','Belum selesai']))
+  const status=F.where('status','in',['Belum mulai','Dalam proses','Belum selesai'])
   function update(list,error){
    if(token!==generation||!ctx.active())return
    pending=list;failed=error
    queueMicrotask(()=>{if(token===generation&&ctx.active())redraw()})
   }
-  off=F.onSnapshot(q,s=>update(s.docs.map(doc=>({...doc.data(),id:doc.id})),false),
-   ()=>update([],true),col.path?col.path+'@!pending':undefined)
+  function subscribe(simple){
+   const query=simple?F.query(col,status):F.query(col,status,F.where('date','<',day))
+   return F.onSnapshot(query,s=>update(s.docs.map(doc=>({...doc.data(),id:doc.id})),false),err=>{
+    if(token!==generation)return
+    if(!simple&&err?.code==='failed-precondition'){
+     queueMicrotask(()=>{if(token===generation){off?.();off=subscribe(true)}})
+    }else update([],true)
+   },col.path+'@!pending:'+ (simple?'all':day))
+  }
+  off=subscribe(false)
  }
  const stop=mount(ctx,['kegiatan'],({root,data,state,redraw,save,del,safe})=>{
  const d=state.date,m=d.slice(0,7),y=m.slice(0,4),today=ctx.date()

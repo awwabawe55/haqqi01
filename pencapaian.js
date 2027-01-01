@@ -334,7 +334,9 @@ export function xpSubscribe(ctx,k,col,state,next,error){
  checks.set(k,check)
  let saved
  try{saved=JSON.parse(localStorage.getItem(key))}catch{}
- let expected=saved?.day===today?saved.count:null
+ // Saat bulan berganti, batas riwayat ikut bergeser.
+ const age=Date.parse(today)-Date.parse(saved?.day)
+ let expected=saved?.cutoff===cutoff&&age>=0&&age<7*86400000?saved.count:null
  let retries=0,stopped=false,stopOld,stopNew,oldRows,newRows,lastOld,lastNew,revision=0
  function emit(){
   if(stopped||!oldRows||!newRows)return
@@ -354,7 +356,7 @@ export function xpSubscribe(ctx,k,col,state,next,error){
    const synced=network&&!s.metadata.fromCache&&!s.metadata.hasPendingWrites
    if(synced){
     expected=s.size
-    try{localStorage.setItem(key,JSON.stringify({day:today,count:expected}))}catch{}
+    try{localStorage.setItem(key,JSON.stringify({day:today,cutoff,count:expected}))}catch{}
     check.busy=false
    }
    if(!network&&s.size!==expected&&navigator.onLine&&!s.metadata.hasPendingWrites){
@@ -412,7 +414,7 @@ export function render(ctx){
     redraw()
    })
    refresh.disabled=busy&&navigator.onLine
-   add(root,'small',!navigator.onLine?'Offline · XP sementara berdasarkan data di perangkat.':busy?'Memeriksa riwayat lama…':'Riwayat sebelum bulan lalu diperiksa sekali sehari. Setelah mengedit data lama di perangkat lain, tekan Sinkronkan riwayat.')
+   add(root,'small',!navigator.onLine?'Offline · XP sementara berdasarkan data di perangkat.':busy?'Memeriksa riwayat lama…':'Riwayat sebelum bulan lalu diperiksa setiap 7 hari atau saat bulan berganti. Setelah mengedit data lama di perangkat lain, tekan Sinkronkan riwayat.')
   }else{
    const refresh=btn(syncBar,'Sinkronkan riwayat',()=>{})
    refresh.disabled=true

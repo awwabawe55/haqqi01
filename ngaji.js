@@ -1,5 +1,5 @@
 import {periods,dates,months} from './planner.js'
-import {mount,add,btn,box,row,metrics,pick,fmt,form,table,sum} from './inti.js'
+import {mount,add,btn,box,row,metrics,pick,fmt,form,table,sum,week} from './inti.js'
 // Halaman pertama tiap juz, diikuti batas akhir eksklusif.
 const starts=[1,22,42,62,82,102,121,142,162,182,201,222,242,262,282,302,322,342,362,382,402,422,442,462,482,502,522,542,562,582,605]
 export const position=h=>Math.max(1,starts.findIndex(n=>n>h))
@@ -29,9 +29,40 @@ export function calculate(rows){
 export function totals(list){
  return [list.length,sum(list,x=>x.pages),round(sum(list,x=>x.juzDiff)),sum(list,x=>x.khatam)]
 }
+// Sertakan batas bacaan di luar periode untuk selisih dan validasi edit.
+export function readingKey(s){
+ if(s.fullReadings)return ''
+ const p=s.recap||{date:s.date,mode:s.ngMode||'Bulanan'}
+ const ds=p.mode==='Mingguan'?week(p.date):p.mode==='Harian'?[p.date]:dates(p.date.slice(0,7))
+ const y=p.date.slice(0,4)
+ const lo=s.readYear?[ds[0],y+'-01-01'].sort()[0]:ds[0]
+ const hi=s.readYear?[ds.at(-1),y+'-12-31'].sort()[1]:ds.at(-1)
+ return [lo,hi,...(s.date<lo||s.date>hi?[s.date,s.date]:[])].join('|')
+}
+export function readingWindow(F,c,key,next,error){
+ const id=F.documentId(),w=(op,v)=>F.where(id,op,v)
+ const parts=key.split('|'),queries=[[w('==','awal')],[F.orderBy(id),F.limit(1)]]
+ for(let i=0;i<parts.length;i+=2){
+  const a=parts[i],b=parts[i+1]
+  queries.push([w('>=',a),w('<=',b)],[w('<',a),F.orderBy(id,'desc'),F.limit(1)],
+   [w('>',b),w('<','awal'),F.orderBy(id),F.limit(1)])
+ }
+ const snaps=new Map()
+ const stops=queries.map((args,i)=>F.onSnapshot(F.query(c,...args),s=>{
+  snaps.set(i,s)
+  if(snaps.size!==queries.length)return
+  const docs=new Map()
+  for(const snap of snaps.values())for(const d of snap.docs)docs.set(d.id,d)
+  next({docs:[...docs.values()]})
+ },error,c.path+'@!read:'+JSON.stringify([i<2?i:key,i])))
+ return ()=>stops.forEach(stop=>stop())
+}
 export function render(ctx){const back=ctx.el('back')
- const stop=mount(ctx,['ngaji','preferensi'],({root,data,state,redraw,save,del,remove,safe})=>{
- const base=data.ngaji.find(x=>x.id==='awal'),all=calculate(data.ngaji)
+ const stop=mount(ctx.F.limit?{...ctx,windowKey:readingKey,windowListen:readingWindow}:ctx,['ngaji','preferensi'],({root,data,state,redraw,save,del,remove,safe})=>{
+ if(state.readings?.source!==data.ngaji){
+  state.readings={source:data.ngaji,base:data.ngaji.find(x=>x.id==='awal'),all:calculate(data.ngaji)}
+ }
+ const {base,all}=state.readings
  const d=state.date,cur=all.find(x=>x.id===d),prev=all.filter(x=>x.id<d).at(-1)||base
  const target=data.preferensi.find(x=>x.id==='utama')?.target||20
  const editTarget=()=>form('Atur target ngaji',[
@@ -81,7 +112,9 @@ export function render(ctx){const back=ctx.el('back')
  const list=all.filter(x=>x.id>=span[0]&&x.id<=span.at(-1))
  const [count,pages,juz,khatam]=totals(list)
  add(summary,'h3',pages+' halaman · '+display(juz)+' juz · '+khatam+' khatam')
- add(summary,'small',count+' hari tercatat · '+sum(all,x=>x.khatam)+' khatam seluruhnya')
+ const full=state.fullReadings||!ctx.F.limit
+ add(summary,'small',count+' hari tercatat'+(full?' · '+sum(all,x=>x.khatam)+' khatam seluruhnya':''))
+ if(!full)btn(summary,'Hitung total khatam',()=>{state.fullReadings=true;redraw()})
  add(summary,'p','Ketuk Ayat, Surah, atau Halaman untuk mengisi atau mengedit. Ketuk tanggal untuk menghapus bacaan hari itu.')
  add(root,'style',`#list .ngRec{max-height:49dvh;overflow:auto;margin:8px 0}
  #list .ngRec :is(td,th){padding:5px 7px;font-size:13px}
@@ -168,7 +201,12 @@ export function render(ctx){const back=ctx.el('back')
   if(day===(span.includes(state.lastNg)?state.lastNg:period.date)||(!focus&&x))focus=tr
  }
  if(focus)wrap.scrollTop=Math.max(0,focus.offsetTop-head.offsetTop-wrap.clientHeight/2)
+ if(!full&&!state.readYear){
+  btn(root,'Rekap tahunan · '+year,()=>{state.readYear=true;redraw()})
+  return
+ }
  const annual=add(root,'details','','hbox')
+ annual.open=!!state.readYear
  add(annual,'summary','Rekap tahunan · '+year)
  const heads=['Bulan','Hari tercatat','Halaman','Jumlah juz','Khatam']
  const yearly=all.filter(x=>x.id.startsWith(year+'-'))

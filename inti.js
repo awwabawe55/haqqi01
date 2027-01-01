@@ -91,7 +91,7 @@ export function mount(ctx,keys,draw){
  const subscriptions=new Map()
  const monthly=['kegiatan','ibadah','checklist'].find(k=>keys.includes(k))
  function range(k,prefix){
-  const field=k==='kegiatan'?'date':F.documentId()
+  const field=k==='kegiatan'||k==='keuangan'?'date':F.documentId()
   if(prefix.includes('|')){
    const [lo,hi]=prefix.split('|')
    return F.query(col(k),F.where(field,'>=',lo),F.where(field,'<=',hi))
@@ -100,7 +100,9 @@ export function mount(ctx,keys,draw){
  }
  function period(k){
   if(ctx.fullHistory||!F.query)return ''
-  if(k==='jurnal')return state.date.slice(0,4)
+  if(ctx.windowKey&&k===keys[0])return ctx.windowKey(state)
+  if(k==='jurnal')return state.date.slice(0,7)
+  if(k==='kegiatan'&&keys[0]===k&&!state.yearOpen&&(!state.mode||state.mode==='Harian'))return state.date+'|'+state.date
   if(k!==monthly)return ''
   if(state.mode==='Mingguan'){
    const ds=week(state.date),y=state.date.slice(0,4)
@@ -135,7 +137,8 @@ export function mount(ctx,keys,draw){
   delete data[k]
   const sub={prefix}
   subscriptions.set(k,sub)
-  const query=prefix&&!split?range(k,prefix):col(k)
+  const custom=prefix&&ctx.windowListen&&k===keys[0]
+  const query=prefix&&!split&&!custom?range(k,prefix):col(k)
   const callbacks=[s=>{
    if(!active()||subscriptions.get(k)!==sub)return
    data[k]=split?s:ctx.xpRows?ctx.xpRows(s,k):unpack(s)
@@ -153,6 +156,10 @@ export function mount(ctx,keys,draw){
     btn(root,'Coba lagi',redraw)
    }
   }]
+  if(custom){
+   sub.stop=ctx.windowListen(F,query,prefix,...callbacks)
+   return
+  }
   if(split){
    sub.stop=ctx.xpSubscribe(ctx,k,query,state,...callbacks)
    return
@@ -167,6 +174,8 @@ export function mount(ctx,keys,draw){
   root.replaceChildren()
   if(keys.some(k=>!data[k])){msg('Memuat data…');return}
   msg('')
+  if(F.hybrid&&globalThis.navigator?.onLine===false&&['ngaji','keuangan'].includes(keys[0]))
+   add(root,'small','Offline · Riwayat di perangkat mungkin belum lengkap. Periksa kembali total saat online.')
   draw({root,data,state,redraw,save,remove,del,safe,ref,ctx,yearData})
  }
  if(monthly&&F.query)state.onYear=redraw

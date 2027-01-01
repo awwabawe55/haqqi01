@@ -39,16 +39,31 @@ export function balance(data,through,entries=ledger(data)){
  return [...values.values()]
 }
 export const financeRows=entries=>[['Tanggal','Jenis','Sifat','Dompet','Tujuan','Nominal','Kategori','Keterangan','Catatan','Jam WIB'],...entries.map(x=>[x.date,x.title,x.kind,x.source,x.destination,x.amount,x.category||'',x.note||'',x.memo||'',x.time||''])]
-export function render(ctx){return mount(ctx,['keuangan','hutang','preferensi'],({root,data,state,redraw,save,del,ref,safe})=>{
+export function render(ctx){return mount({...ctx,windowKey:s=>{
+  if(s.fullBalance||s.tab===3||s.tab===4)return ''
+  return period(s.anchor||s.date,s.unit??2).join('|')
+ }},['keuangan','hutang','preferensi'],({root,data,state,redraw,save,del,ref,safe})=>{
  const {key:book}=bookPicker(ctx,root,data,state,redraw,ref)
  const raw=data
- data=scope(data,book)
+ // Satu buku per tampilan. Snapshot baru mengganti referensi array.
+ let cache=state.financeCache
+ if(!cache||cache.book!==book||cache.rows!==raw.keuangan||cache.debt!==raw.hutang||cache.prefs!==raw.preferensi){
+  const scoped=scope(raw,book)
+  cache=state.financeCache={book,rows:raw.keuangan,debt:raw.hutang,prefs:raw.preferensi,
+   scoped,items:categories(scoped),all:ledger(scoped)}
+ }
+ data=cache.scoped
  const write=save
  save=(k,key,v,merge)=>write(k,key,k==='preferensi'?wrap(book,v):{...v,book},merge)
  state.tab??=ctx.openDebt?2:1
  state.unit??=2;state.anchor??=state.date
- const ws=wallets(data),ks=choices(pref(data),'jenis'),items=categories(data)
- const all=ledger(data),amounts=balance(data,period(state.anchor,state.unit)[1],all)
+ const ws=wallets(data),ks=choices(pref(data),'jenis'),items=cache.items
+ const all=cache.all,through=period(state.anchor,state.unit)[1]
+ if(cache.through!==through){
+  cache.amounts=balance(data,through,all)
+  cache.through=through
+ }
+ const amounts=ctx.F.query&&!state.fullBalance&&state.tab!==3&&state.tab!==4?null:cache.amounts.slice()
  const loans=debts(ctx,{root,data,state,redraw,ref,ws,available,label})
  const transfer=transfers({ctx,raw,book,state,wallets,write,safe,go})
  const tabs=add(root,'div','','finTabs')
