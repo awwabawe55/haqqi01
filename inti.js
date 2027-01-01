@@ -70,9 +70,10 @@ export function form(title,fields,submit,setup){
  setup?.(inputs);dlg.onclose=()=>dlg.remove();dlg.showModal()
 }
 export const id=()=>crypto.randomUUID()
-export const rp=n=>'Rp'+n.toLocaleString('id-ID')
+let money,dayLabel
+export const rp=n=>'Rp'+(typeof n==='number'?(money??=new Intl.NumberFormat('id-ID')).format(n):n.toLocaleString('id-ID'))
 export const sum=(a,fn)=>a.reduce((s,x)=>s+fn(x),0)
-export const fmt=d=>new Date(d+'T12:00Z').toLocaleDateString('id-ID',{weekday:'short',day:'numeric',month:'short',year:'numeric',timeZone:'Asia/Jakarta'})
+export const fmt=d=>(dayLabel??=new Intl.DateTimeFormat('id-ID',{weekday:'short',day:'numeric',month:'short',year:'numeric',timeZone:'Asia/Jakarta'})).format(new Date(d+'T12:00Z'))
 export function pick(p,type,value,fn,max){
  const i=add(p,'input');i.type=type;i.value=value;i.setAttribute('aria-label','Pilih periode')
  if(max)i.max=max

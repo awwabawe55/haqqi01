@@ -18,7 +18,7 @@ export function session(sdk){
    if(match){
     entry=match.source
     const receive=next
-    next=s=>receive(match.select(s))
+    next=s=>{const part=match.select(s);if(part)receive(part)}
    }
   }
   const listener={next,error}

@@ -10,21 +10,39 @@ export function covering(cache,scope){
  const path=scope.slice(0,i),period=scope.slice(i+1)
  if(i<1||!/^\d{4}(-\d\d)?$|^\d{4}-\d\d-\d\d\|\d{4}-\d\d-\d\d$/.test(period))return
  const [lo,hi]=bounds(period)
- let source=cache.get(path)
+ // Langganan XP terbaru mencakup semua tanggal sejak batas awal.
+ let source=cache.get(path),recent
+ const marker=path+'#xp:'
+
  for(const [key,entry] of cache){
+  if(key.startsWith(marker)){
+   const start=key.slice(marker.length)
+   if(/^\d{4}-\d{2}-\d{2}$/.test(start)&&start<=lo&&(!recent||start>recent.start))recent={entry,start}
+   continue
+  }
   if(!key.startsWith(path+'@')||key.startsWith(path+'@!'))continue
   const [a,b]=bounds(key.slice(i+1))
   if(a<=lo&&b>=hi){source=entry;break}
  }
+ if(!source)source=recent?.entry
  if(!source)return
  const tasks=path.endsWith('/kegiatan')||path.endsWith('/keuangan')
+ const inRange=date=>date>=lo&&date<=hi
+ const day=doc=>tasks?doc.get('date'):doc.id
+ let visible
  return {source,select(snapshot){
+  // Periksa juga ID lama ketika transaksi dipindahkan keluar dari periode.
+  if(visible&&typeof snapshot.docChanges==='function'){
+   const changes=snapshot.docChanges()
+   if(!changes.some(({doc})=>visible.has(doc.id)||inRange(day(doc))))return null
+  }
   const rows=[]
   for(const doc of snapshot.docs){
-   const date=tasks?doc.get('date'):doc.id
-   if(date>=lo&&date<=hi)rows.push({doc,date})
+   const date=day(doc)
+   if(inRange(date))rows.push({doc,date})
   }
   if(tasks)rows.sort((a,b)=>a.date.localeCompare(b.date))
+  visible=new Set(rows.map(r=>r.doc.id))
   return {docs:rows.map(r=>r.doc)}
  }}
 }
