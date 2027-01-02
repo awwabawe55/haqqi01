@@ -39,7 +39,7 @@ export function balance(data,through,entries=ledger(data)){
  return [...values.values()]
 }
 export const financeRows=entries=>[['Tanggal','Jenis','Sifat','Dompet','Tujuan','Nominal','Kategori','Keterangan','Catatan','Jam WIB'],...entries.map(x=>[x.date,x.title,x.kind,x.source,x.destination,x.amount,x.category||'',x.note||'',x.memo||'',x.time||''])]
-export function render(ctx){return mount({...ctx,windowKey:s=>{
+export function render(ctx){return mount({...ctx,skipSource:(k,s)=>k==='keuangan'&&(s.tab??(ctx.openDebt?2:1))===2,windowKey:s=>{
   if(s.fullBalance||s.tab===3||s.tab===4)return ''
   return period(s.anchor||s.date,s.unit??2).join('|')
  }},['keuangan','hutang','preferensi'],({root,data,state,redraw,save,del,ref,safe})=>{
@@ -59,11 +59,12 @@ export function render(ctx){return mount({...ctx,windowKey:s=>{
  state.unit??=2;state.anchor??=state.date
  const ws=wallets(data),ks=choices(pref(data),'jenis'),items=cache.items
  const all=cache.all,through=period(state.anchor,state.unit)[1]
- if(cache.through!==through){
+ const needBalance=!ctx.F.query||state.fullBalance||state.tab===3||state.tab===4
+ if(needBalance&&cache.through!==through){
   cache.amounts=balance(data,through,all)
   cache.through=through
  }
- const amounts=ctx.F.query&&!state.fullBalance&&state.tab!==3&&state.tab!==4?null:cache.amounts.slice()
+ const amounts=needBalance?cache.amounts.slice():null
  const loans=debts(ctx,{root,data,state,redraw,ref,ws,available,label})
  const transfer=transfers({ctx,raw,book,state,wallets,write,safe,go})
  const tabs=add(root,'div','','finTabs')

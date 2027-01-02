@@ -93,6 +93,14 @@ export function readingWindow(F,c,key,next,error){
    const after=active.get('!read:after:'+r.b)?.docs
    if(!inside||!after)ready=false
    else{include(inside);include(after)}
+   if(F.limitToLast){
+    const scope='!read:before:last:'+r.a
+    r.scopes=[scope]
+    const prior=watch(scope,w('<',r.a),F.orderBy(id),F.limitToLast(1))
+    if(!prior)ready=false
+    else include(prior)
+    continue
+   }
    let end=r.a,depth=0
    do{
     const start=earlier(end,[1,7,31,90][depth]||366)

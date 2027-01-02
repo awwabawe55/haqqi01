@@ -16,7 +16,7 @@ export function render(ctx){
  let watched, pending=[],off,failed=false,token=0
  function detach(){
   token++
-  off?.()
+  off?.(watched!==ctx.date())
   off=null;pending=[];failed=false
  }
  function watch(enabled,redraw){
@@ -30,6 +30,7 @@ export function render(ctx){
   const status=F.where('status','in',['Belum mulai','Dalam proses','Belum selesai'])
   function update(list,error){
    if(token!==generation||!ctx.active())return
+   if(!error&&!failed&&!list.length&&!pending.length)return
    pending=list;failed=error
    queueMicrotask(()=>{if(token===generation&&ctx.active())redraw()})
   }

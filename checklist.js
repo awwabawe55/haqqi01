@@ -92,7 +92,7 @@ export function renderList(ctx,k,defaults){return mount(ctx,[k,k+'Item','prefere
   btn(top,'Atur urutan',()=>arrange(groups,save,choices.find(c=>c.key===state.category)?.name))
  }
  if(state.category)all=all.filter(x=>x.categoryId===state.category)
- const multi=state.monthly||state.weekly,ds=state.weekly?week(d):dates(m),rows=matrix(all,marks,ds)
+ const multi=state.monthly||state.weekly,ds=state.weekly?week(d):state.monthly?dates(m):[d],rows=matrix(all,marks,ds)
  function edit(x={}){
   form((x.id?'Edit ':'Tambah ')+noun.toLowerCase(),[
    ['name',noun,'text',x.name||''],['categoryId','Kategori',choices,x.categoryId||state.category||choices[0].key],
@@ -101,8 +101,8 @@ export function renderList(ctx,k,defaults){return mount(ctx,[k,k+'Item','prefere
   ],v=>save(k+'Item',x.id||id(),{order:x.order??Math.max(0,...source.map(a=>a.order||0))+1,...v,...(originalNames?.has(v.categoryId)?{group:originalNames.get(v.categoryId)}:{}),end:x.end||''}))
  }
  btn(top,'＋ '+noun,()=>edit(),'primary')
- const active=multi?rows:rows.filter(r=>r.cells[+d.slice(-2)-1]!==null)
- const done=active.reduce((n,r)=>n+(multi?r.done:r.cells[+d.slice(-2)-1]),0)
+ const active=multi?rows:rows.filter(r=>r.cells[0]!==null)
+ const done=active.reduce((n,r)=>n+(multi?r.done:r.cells[0]),0)
  const left=multi?rows.reduce((n,r)=>n+r.left,0):active.length-done
  metrics(root,[['Selesai',done],['Belum',left],['Progres',done+left?Math.round(done*100/(done+left))+'%':'—']])
  add(root,'style','#list label input.hqTick[type=checkbox]{box-sizing:border-box;width:14px!important;height:14px!important;min-width:14px!important;min-height:14px!important;padding:0;margin:0;flex:none;accent-color:#087353}#list label.hqDayTick{display:flex;align-items:center;gap:8px;min-height:36px;cursor:pointer}')

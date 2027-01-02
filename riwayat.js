@@ -87,7 +87,7 @@ export function historySession(){
     const source={path:q.path||rest[1]?.split('@')[0]}
     sources.add(source)
     const stop=F.onSnapshot(q,s=>{source.snapshot=s;next(s)},...rest)
-    return ()=>{sources.delete(source);stop()}
+    return release=>{sources.delete(source);stop(release)}
    },
    runTransaction(db,fn,...args){
     const changes=[]

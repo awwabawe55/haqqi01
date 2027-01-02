@@ -1,9 +1,9 @@
 import {bindMenus} from './menu.js'
-import {historySession} from './riwayat.js'
+const historyMenus=new Set(['ngaji','kegiatan','keuangan','ide','jurnal','agenda','target','motor'])
 import {nasihat} from './nasihat.js'
 import {navigasi} from './navigasi.js'
 import {session} from './cepat.js'
-let live,stopMenus,offAdvice,attachHistory=historySession()
+let live,stopMenus,offAdvice,attachHistory=null
 
 
 const el=id=>document.getElementById(id),msg=s=>el('msg').textContent=s,day=el('day'),login=el('login')
@@ -185,14 +185,15 @@ function show(i){
  if(i<0||!user)return msg(user?'':'Masuk dengan Google untuk mengakses data pribadi.')
  const key=pages[i]
  msg('Memuat '+names[i]+'…')
- import('./'+key+'.js').then(m=>{
+ Promise.all([import('./'+key+'.js'),historyMenus.has(key)&&!attachHistory?import('./riwayat.js'):null]).then(([m,historyModule])=>{
   if(token!==version)return
   const ctx={menuDefaults:menus.defaults,openDebt:location.hash.toLowerCase()==='#hutang',
    el,msg,day,user,db,F,date,now,active:()=>token===version}
   msg('')
   m.setup?.(ctx)
   addArchive(ctx,key)
-  const detach=attachHistory(ctx,key)
+  if(historyModule)attachHistory??=historyModule.historySession()
+  const detach=attachHistory?.(ctx,key)
   let cleanup
   stop=()=>{detach?.();cleanup?.()}
   if(['tasbih','ngaji','ibadah','checklist','kegiatan','jurnal','target','ide'].includes(key)){
@@ -221,7 +222,7 @@ function ready(u,fire,store){
  stopMenus?.()
  offAdvice?.()
  live?.clear()
- attachHistory=historySession()
+ attachHistory=null
  live=session(fire)
  user=u
  el('accountLabel').textContent=u?'Masuk sebagai '+(u.email||u.displayName||'pengguna'):''

@@ -45,7 +45,7 @@ export function session(sdk){
    if(!entry.listeners.delete(listener))return
    if(keep&&release)entry.long=false
    if(entry.listeners.size)return
-   if(keep&&release){drop(entry);return}
+   if(release&&!entry.long){drop(entry);return}
    entry.idle=Date.now()
    entry.timer=setTimeout(()=>drop(entry),entry.long?900000:/\/(keuangan|hutang)$/.test(key)?300000:90000)
    const unused=[...cache.values()].filter(x=>!x.listeners.size&&!x.long).sort((a,b)=>a.idle-b.idle)

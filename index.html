@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#064c3b">
-<link rel="manifest" href="./manifest.json?v=5.44.1">
+<link rel="manifest" href="./manifest.json?v=5.45.0">
 <link rel="apple-touch-icon" href="./haqqi-h-192.png">
 <link rel="icon" href="./haqqi-h-192.png">
 <title>HAQQI · Personal Life Management</title>
-<meta name="haqqi-version" content="5.44.1">
+<meta name="haqqi-version" content="5.45.0">
 <script>
 try{document.documentElement.dataset.theme=localStorage.getItem('haqqi-theme')==='gelap'?'gelap':'terang'}catch{}
 const release=document.querySelector('meta[name="haqqi-version"]').content
@@ -47,7 +47,7 @@ function resource(rel,path){
 }
 resource('stylesheet','./style.css')
 resource('stylesheet','./responsif.css')
-for(const key of ['dashboard','pembaruan','menu','navigasi','cepat','optimasi','riwayat','nasihat','firebase','offline'])resource('modulepreload','./'+key+'.js')
+for(const key of ['dashboard','pembaruan','menu','navigasi','cepat','optimasi','nasihat','firebase','offline'])resource('modulepreload','./'+key+'.js')
 </script>
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js">
 <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js">

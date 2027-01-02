@@ -5,6 +5,39 @@ function noteFeed(F,notes,receive,onError){
  let partial=!!F.limit&&!F.hasCollection?.(notes),closed=false
  const parts=new Map(),stops=[]
  let stopFilter,filterKey=''
+ const pages=[]
+ let tail,waiting=false
+ function setPage(index,docs){
+  const last=docs.at(-1)
+  const boundary=docs.length===40?JSON.stringify([last.id,last.get?.('updated')??last.data().updated]):null
+  if(pages[index].boundary!==boundary){
+   // Saat urutan berubah, buang halaman turunan agar tidak ada celah antarhalaman.
+   for(const page of pages.splice(index+1)){
+    parts.delete(page.key)
+    page.stop?.(true)
+   }
+   pages[index].boundary=boundary
+  }
+  if(index===pages.length-1){tail=boundary?last:null;waiting=false}
+  parts.set(pages[index].key,docs)
+ }
+ function older(){
+  if(!partial||closed||waiting||!tail||!F.startAfter)return
+  const cursor=tail,index=pages.length
+  const key='older:'+pages[index-1].boundary
+  const page={key}
+  pages.push(page)
+  waiting=true
+  page.stop=F.onSnapshot(F.query(notes,F.orderBy('updated','desc'),F.startAfter(cursor),F.limit(40)),s=>{
+   if(closed||!partial||pages[index]!==page)return
+   setPage(index,s.docs)
+   publish()
+  },err=>{
+   if(pages[index]!==page)return
+   for(const child of pages.splice(index)){parts.delete(child.key);child.stop?.(true)}
+   waiting=false;tail=null;publish();onError(err)
+  },notes.path+'@!'+key)
+ }
  function publish(){
   if(!parts.has('latest')||!parts.has('pins'))return
   const docs=new Map()
@@ -14,7 +47,8 @@ function noteFeed(F,notes,receive,onError){
  function listen(key,...args){
   return F.onSnapshot(F.query(notes,...args),snap=>{
    if(closed||!partial||key!=='latest'&&key!=='pins'&&filterKey!==key)return
-   parts.set(key,snap.docs)
+   if(key==='latest')setPage(0,snap.docs)
+   else parts.set(key,snap.docs)
    publish()
   },onError,notes.path+'@!'+key)
  }
@@ -22,7 +56,7 @@ function noteFeed(F,notes,receive,onError){
   if(!partial||closed)return
   const key=field?'eq:'+JSON.stringify([field,value]):''
   if(key===filterKey)return
-  stopFilter?.()
+  stopFilter?.(true)
   stopFilter=null
   parts.delete(filterKey)
   filterKey=key
@@ -30,9 +64,10 @@ function noteFeed(F,notes,receive,onError){
   else publish()
  }
  function clear(){
-  stopFilter?.()
+  stopFilter?.(true)
   stopFilter=null
   for(const stop of stops.splice(0))stop()
+  for(const page of pages.splice(0))page.stop?.(true)
   parts.clear()
  }
  function all(){
@@ -43,10 +78,11 @@ function noteFeed(F,notes,receive,onError){
  }
  function start(){
   if(!partial)return all()
+  pages.push({key:'latest'})
   stops.push(listen('latest',F.orderBy('updated','desc'),F.limit(40)))
   stops.push(listen('pins',F.where('pinned','==',true)))
  }
- return {start,filter,all,get partial(){return partial},stop(){closed=true;clear()}}
+ return {start,filter,all,older,get canPage(){return !!(partial&&tail&&!waiting&&F.startAfter)},get partial(){return partial},stop(){closed=true;clear()}}
 }
 
 export function render({el,msg,user,db,F,historyUI,xp}){
@@ -267,6 +303,12 @@ export function render({el,msg,user,db,F,historyUI,xp}){
  const feed=noteFeed(F,notes,receive,failed)
  let limit=40,lastFilter
  const loadAll=button(overview,'Muat semua ide dan catatan',expand)
+ const older=button(overview,'Muat 40 berikutnya',()=>{older.hidden=true;limit+=40;feed.older()})
+ const indexText=new WeakMap()
+ function matchesText(r,q){
+  if(!indexText.has(r))indexText.set(r,[r.title,r.body,r.ideaNext,r.ideaCategory].join(' ').toLowerCase())
+  return indexText.get(r).includes(q)
+ }
  const grid=make(overview,'div','','ntGrid')
  const more=button(overview,'Tampilkan lagi',()=>{limit+=40;draw()})
  more.hidden=true
@@ -290,15 +332,16 @@ export function render({el,msg,user,db,F,historyUI,xp}){
   // Pencarian teks tidak menjalankan kueri baru per ketukan.
   applyFilter()
   const limited=feed.partial&&selected==='all'&&!stageFilter.value&&!rankFilter.value&&!catFilter.value
+  older.hidden=!limited||!feed.canPage
   loadAll.hidden=!feed.partial||!!q&&!limited
   loadAll.textContent=q?'Cari di seluruh riwayat':'Muat semua ide dan catatan'
   const matches=rows.filter(r=>isNote(r)===plain&&(selected==='all'||(selected==='pinned'?r.pinned:r.folder===selected))&&
    (!stageFilter.value||r.ideaStage===stageFilter.value)&&(!rankFilter.value||r.ideaRank===rankFilter.value)&&
-   (!catFilter.value||r.ideaCategory===catFilter.value)&&(!q||[r.title,r.body,r.ideaNext,r.ideaCategory].join(' ').toLowerCase().includes(q)))
+   (!catFilter.value||r.ideaCategory===catFilter.value)&&(!q||matchesText(r,q)))
   grid.replaceChildren()
   const noun=plain?'catatan':'ide'
   summary.textContent=loading?'Memuat…':!matches.length?(rows.some(r=>isNote(r)===plain)?'Tidak ada '+noun+' yang cocok.':'Belum ada '+noun+'. Ketuk '+addEntry.textContent+' untuk mulai menulis.'):matches.length+' '+noun+' · '+matches.filter(x=>x.pinned).length+' disematkan'
-  if(limited&&!loading)summary.textContent=(q?'Hasil di data terbaru dan sematan':'Terbaru dan disematkan')+' · '+matches.length+' '+noun
+  if(limited&&!loading)summary.textContent=(q?'Hasil pada data yang dimuat':'Data yang dimuat')+' · '+matches.length+' '+noun
   const filter=JSON.stringify([plain,selected,q,stageFilter.value,rankFilter.value,catFilter.value])
   if(lastFilter!==filter){limit=40;lastFilter=filter}
   more.hidden=matches.length<=limit
@@ -384,7 +427,8 @@ export function render({el,msg,user,db,F,historyUI,xp}){
  search.onkeydown=e=>{
   if(e.key==='Enter'&&!e.isComposing&&search.value.trim()&&!loadAll.hidden){
    e.preventDefault()
-   expand()
+   if(!older.hidden)older.onclick()
+   else search.blur?.()
   }
  }
  function close(){

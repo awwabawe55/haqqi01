@@ -80,6 +80,12 @@ export function pick(p,type,value,fn,max){
  i.onchange=()=>{if(i.value&&i.validity.valid)fn(i.value);else i.value=value}
  return i
 }
+// Baris tampilan terpisah dari proyeksi XP. Snapshot tetap menjadi pemilik cache.
+const decoded=new WeakMap()
+function unpack(s){
+ if(!decoded.has(s))decoded.set(s,s.docs.map(d=>({...d.data(),id:d.id})))
+ return decoded.get(s)
+}
 export function mount(ctx,keys,draw){
  const {F,db,user,el,msg,date,active}=ctx
  const data={},root=el('list'),state={date:date(),month:date().slice(0,7),year:date().slice(0,4)}
@@ -103,6 +109,7 @@ export function mount(ctx,keys,draw){
   if(ctx.fullHistory||!F.query)return ''
   if(ctx.windowKey&&k===keys[0])return ctx.windowKey(state)
   if(k==='jurnal')return state.date.slice(0,7)
+  if(k==='checklist'&&state.mode==='Harian'&&!state.yearOpen)return state.date+'|'+state.date
   if(k==='kegiatan'&&keys[0]===k&&!state.yearOpen&&(!state.mode||state.mode==='Harian'))return state.date+'|'+state.date
   if(k!==monthly)return ''
   if(state.mode==='Mingguan'){
@@ -112,7 +119,7 @@ export function mount(ctx,keys,draw){
   }
   return state.date.slice(0,state.yearOpen?4:7)
  }
- const unpack=s=>s.docs.map(d=>({...d.data(),id:d.id}))
+
  async function yearData(k,y){
   if(!F.query)return data[k]
   const snap=await F.getDocsFromServer(range(k,y))
@@ -120,6 +127,12 @@ export function mount(ctx,keys,draw){
  }
  function listen(k){
   const old=subscriptions.get(k)
+  if(ctx.skipSource?.(k,state)){
+   old?.stop()
+   subscriptions.delete(k)
+   if(old||!data[k])data[k]=[]
+   return
+  }
   if(ctx.xpRows&&k!=='preferensi'){
    if(!data.preferensi)return
    const off=data.preferensi.find(p=>p.id==='utama')?.xpOff||[]
@@ -142,7 +155,7 @@ export function mount(ctx,keys,draw){
   const query=prefix&&!split&&!custom?range(k,prefix):col(k)
   const callbacks=[s=>{
    if(!active()||subscriptions.get(k)!==sub)return
-   data[k]=split?s:ctx.xpRows?ctx.xpRows(s,k):unpack(s)
+   data[k]=split?s:ctx.xpRows?ctx.xpRows(s,k):[...unpack(s)]
    if(ctx.xpRows&&k==='preferensi')for(const key of keys)if(key!==k)listen(key)
    if(keys.every(k=>data[k])&&!state.queued){
     state.queued=true

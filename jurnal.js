@@ -90,9 +90,10 @@ export function render(ctx){
    btn(r,'Edit',()=>edit(q))
    btn(r,'Hapus',()=>{if(confirm('Hapus kolom ini dari jurnal baru?'))safe(()=>save('jurnalItem',q.id,{hidden:true},true))},'danger')
   }
-  const year=d.slice(0,4),history=data.jurnal.filter(x=>x.id.startsWith(year)).sort((a,b)=>b.id.localeCompare(a.id))
-  const h=box(root,'Riwayat '+d.slice(0,7)+' · '+history.filter(x=>x.id.startsWith(d.slice(0,7))).length+' hari')
+  const month=d.slice(0,7)
+  const history=data.jurnal.filter(x=>x.id.startsWith(month)).sort((a,b)=>b.id.localeCompare(a.id))
+  const h=box(root,'Riwayat '+d.slice(0,7)+' · '+history.length+' hari')
   const bar=row(h)
-  for(const x of history.filter(x=>x.id.startsWith(d.slice(0,7))))btn(bar,fmt(x.id),()=>go(x.id),x.id===d?'primary':'')
+  for(const x of history)btn(bar,fmt(x.id),()=>go(x.id),x.id===d?'primary':'')
  })
 }
