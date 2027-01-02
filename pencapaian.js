@@ -352,11 +352,16 @@ export function xpSubscribe(ctx,k,col,state,next,error){
  const age=Date.parse(today)-Date.parse(saved?.day)
  let expected=saved?.cutoff===cutoff&&age>=0&&age<7*86400000?saved.count:null
  let retries=0,stopped=false,stopOld,stopNew,oldRows,newRows,lastOld,lastNew,revision=0
+ let sentOld,sentNew,combined
  function emit(){
   if(stopped||!oldRows||!newRows)return
-  const rows=oldRows.concat(newRows)
-  versions.set(rows,++serial)
-  next(rows)
+  // Metadata sinkronisasi bisa berubah tanpa perubahan data XP.
+  if(sentOld!==oldRows||sentNew!==newRows){
+   combined=oldRows.concat(newRows)
+   versions.set(combined,++serial)
+   sentOld=oldRows;sentNew=newRows
+  }
+  next(combined)
  }
  function listenPast(network){
   if(stopped)return
@@ -378,10 +383,15 @@ export function xpSubscribe(ctx,k,col,state,next,error){
     listenPast(true)
     return
    }
-   if(!lastOld||s.docChanges().length){
+   const initial=!lastOld
+   if(initial||s.docChanges().length){
     advance(lastOld,s)
     lastOld=s
-    oldRows=xpRows(s,k)
+    const incoming=xpRows(s,k)
+    // Saat beralih ke cache, bandingkan juga isi agar edit dengan jumlah sama tetap terlihat.
+    if(initial&&!network&&oldRows&&oldRows.length===incoming.length&&
+       incoming.every((r,i)=>JSON.stringify(r)===JSON.stringify(oldRows[i])))return
+    oldRows=incoming
     emit()
    }else if(synced)emit()
    if(synced&&revision===token&&retries<1){
@@ -390,6 +400,12 @@ export function xpSubscribe(ctx,k,col,state,next,error){
     listenPast(false)
    }
   },err=>{if(!stopped&&revision===token)error(err)})
+ }
+ // Pertahankan langganan terbaru selama pemeriksaan manual.
+ check.refresh=()=>{
+  if(stopped||check.busy)return
+  retries=0
+  listenPast(true)
  }
  const reconnect=()=>{if(!check.busy&&expected!==lastOld?.size)listenPast(true)}
  window.addEventListener('online',reconnect)
@@ -508,7 +524,7 @@ function fullView(ctx){
    const refresh=btn(syncBar,'Sinkronkan riwayat',()=>{
     if(!navigator.onLine)return alert('Sambungkan internet terlebih dahulu.')
     if(!confirm('Baca ulang riwayat lama dari Firebase? Ini memakai kuota baca.'))return
-    state.xpRefresh=(state.xpRefresh||0)+1
+    for(const source of state.xpChecks.values())source.refresh()
     redraw()
    })
    refresh.disabled=busy&&navigator.onLine
