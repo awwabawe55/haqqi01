@@ -1,117 +1,154 @@
-import {annual} from './rekap.js'
-import {periods} from './planner.js'
-import {mount,add,btn,box,row,metrics,form,fmt,id} from './inti.js'
-const kinds=['Servis berkala','Oli mesin','Oli gardan']
-const reading='Kilometer saja'
-const km=n=>n.toLocaleString('id-ID')+' km'
-export function plusMonths(date,n){
- const [y,m,d]=date.split('-').map(Number)
- const last=new Date(Date.UTC(y,m+n,0)).getUTCDate()
- return new Date(Date.UTC(y,m-1+n,Math.min(last,d))).toISOString().slice(0,10)
+import {add,btn,box,row,metrics,form,fmt,id,rp} from './inti.js'
+
+const categories=[
+ 'Servis berkala','Oli mesin','Oli gardan','Ban','Aki','Kampas rem',
+ 'Rem','Lampu','Busi','Rantai','Filter udara','Catat kilometer','Lainnya'
+]
+const PAGE=30
+const km=n=>Number(n||0).toLocaleString('id-ID')+' km'
+const collection=(F,db,uid,key)=>F.collection(db,'users',uid,key)
+const docRef=(F,db,uid,key,id)=>F.doc(collection(F,db,uid,key),id)
+const unpack=s=>s.docs.map(d=>({...d.data(),id:d.id,_doc:d}))
+function monthsBetween(a,b){
+ const x=new Date(a+'T12:00:00'),y=new Date(b+'T12:00:00')
+ return Math.max(0,(y.getFullYear()-x.getFullYear())*12+y.getMonth()-x.getMonth()-(y.getDate()<x.getDate()?1:0))
 }
-export function status(last,current,distance,months,today){
- if(!last)return {label:'Catat perawatan terakhir'}
- const used=current-last.km,lines=[]
- let due=false
- if(distance){
-  const target=last.km+distance,left=target-current
-  due=left<=0
-  lines.push('Pada '+km(target)+' · '+(left===0?'jatuh tempo':left<0?'terlewat '+km(-left):'sisa '+km(left)))
- }
- if(months){
-  const date=plusMonths(last.date,months)
-  const days=Math.round((Date.parse(date)-Date.parse(today))/86400000)
-  due=due||days<=0
-  lines.push(fmt(date)+' · '+(days===0?'hari ini':days<0?'terlewat '+(-days)+' hari':'sisa '+days+' hari'))
- }
- return {used,lines,due,label:!lines.length?'Atur interval':due?'Sudah waktunya':'Belum jatuh tempo'}
-}
-export function sorted(rows){
- return [...rows].sort((a,b)=>a.date.localeCompare(b.date)||a.km-b.km||a.created-b.created)
-}
-export function validate(rows){
- const a=sorted(rows)
- if(a.some((x,i)=>i&&x.km<a[i-1].km))throw Error('Angka kilometer tidak sesuai urutan tanggal. Periksa catatan sebelum dan sesudahnya.')
-}
+function sorted(rows){return [...rows].sort((a,b)=>b.date.localeCompare(a.date)||(b.created||0)-(a.created||0))}
 export function render(ctx){
- return mount(ctx,['motor','motorLog'],({root,data,state,redraw,save,del})=>{
- const today=ctx.date(),vehicles=data.motor
- const bike=vehicles.find(x=>x.id===state.vehicle)||vehicles[0]
- function settings(x={}){
-  const fields=[['name','Nama motor atau pelat','text',x.name||'']]
-  kinds.forEach((k,i)=>{
-   fields.push(['km'+i,k+' · interval km','number',x['km'+i]||0,0,9999999],
-    ['mo'+i,k+' · interval bulan','number',x['mo'+i]||0,0,120])
-  })
-  form('Interval · isi 0 jika tidak dipakai',fields,v=>{
-   if(vehicles.some(y=>y.id!==x.id&&y.name.toLowerCase()===v.name.toLowerCase()))throw Error('Gunakan nama motor yang berbeda.')
-   state.vehicle=x.id||id()
-   return save('motor',state.vehicle,v)
-  })
- }
- const top=row(root)
- if(vehicles.length){
-  const picker=add(top,'select')
-  picker.style.cssText='padding:10px;border:1px solid #bdd9cb;border-radius:12px;background:white;color:#075542;font:inherit;max-width:100%'
-  picker.setAttribute('aria-label','Pilih motor')
-  vehicles.forEach(v=>add(picker,'option',v.name).value=v.id)
-  picker.value=bike.id
-  picker.onchange=()=>{state.vehicle=picker.value;redraw()}
-  btn(top,'Atur interval',()=>settings(bike))
- }
- btn(top,'＋ Motor',()=>settings(),'primary')
- add(root,'p','Gunakan interval dari buku panduan motor. Isi 0 untuk batas yang tidak dipakai. Jika keduanya diisi, jadwal mengikuti batas yang tercapai lebih dahulu.')
- if(!bike)return
- const logs=sorted(data.motorLog.filter(x=>x.vehicle===bike.id)),latest=logs.at(-1),previous=logs.at(-2)
- const current=latest?.km??0
- function record(kind,x={}){
-  form('Catat kilometer dan perawatan',[
-   ['kind','Jenis',[reading,...kinds],x.kind||kind],
-   ['date','Tanggal','date',x.date||today,'1900-01-01',today],
-   ['km','Angka odometer (km)','number',x.km??(latest?current:''),0,9999999],
-   ['note','?Catatan bengkel atau keterangan','textarea',x.note||'']
-  ],v=>{
-   const log={...v,vehicle:bike.id,created:x.created||Date.now()}
-   validate([...logs.filter(l=>l.id!==x.id),log])
-   return save('motorLog',x.id||id(),log)
-  })
- }
- metrics(root,[['Terakhir dicatat',latest?km(current):'—'],['Sebelumnya',previous?km(previous.km):'—'],['Selisih',previous?km(current-previous.km):'—']])
- const actions=row(root)
- btn(actions,'＋ Catat kilometer',()=>record(reading),'primary')
- if(latest)add(actions,'small','Diperbarui '+fmt(latest.date))
- else add(root,'p','Masukkan angka odometer saat ini, lalu isi tanggal dan kilometer saat terakhir servis atau ganti oli.')
- kinds.forEach((kind,i)=>{
-  const last=logs.filter(x=>x.kind===kind).at(-1)
-  const s=status(last,current,bike['km'+i],bike['mo'+i],today)
-  const card=box(root,kind)
-  const tag=add(card,'b',s.label)
-  tag.style.color=s.due?'#a33118':'#075542'
-  if(last){
-   add(card,'p','Terakhir '+fmt(last.date)+' · '+km(last.km)+' · Sudah ditempuh '+km(s.used))
-   for(const line of s.lines)add(card,'p',line)
+ const {F,db,user,el,msg,active}=ctx
+ const root=el('list'),today=ctx.date()
+ let config,vehicleId='utama',logs=[],oil=[],cursor=null,more=true,busy=false
+ const path=collection(F,db,user.uid,'motor')
+ const logPath=collection(F,db,user.uid,'motorLog')
+ const ref=(key,id)=>docRef(F,db,user.uid,key,id)
+ const write=(key,id,value)=>F.setDoc(ref(key,id),value,{merge:true})
+ const remove=(key,id)=>F.deleteDoc(ref(key,id))
+ const status=text=>{if(active())msg(text)}
+ function draw(){
+  if(!active())return
+  root.replaceChildren()
+  msg('')
+  const heading=box(root,'Perawatan Motor')
+  add(heading,'p',config?.name||'Motor pribadi')
+  metrics(heading,[
+   ['KM sekarang',logs[0]?km(logs[0].km):'Belum dicatat'],
+   ['Riwayat',String(logs.length)+(more?'+':'')+' catatan']
+  ])
+  const current=logs.reduce((n,x)=>Math.max(n,Number(x.km)||0),0)
+  const oilLast=sorted(oil)[0]
+  const oilBox=box(root,'Oli mesin')
+  if(oilLast){
+   const delta=Math.max(0,current-Number(oilLast.km||0))
+   const month=monthsBetween(oilLast.date,today)
+   metrics(oilBox,[
+    ['Terakhir diganti',fmt(oilLast.date)],
+    ['KM saat ganti',km(oilLast.km)],
+    ['KM sekarang',km(current)],
+    ['Selisih sejak ganti',km(delta)],
+    ['Waktu berlalu',month+' bulan']
+   ])
+  }else add(oilBox,'p',more?'Catatan oli mungkin berada di riwayat sebelumnya. Muat riwayat lama untuk memeriksanya.':'Belum ada catatan penggantian oli mesin.')
+  btn(oilBox,'＋ Catat ganti oli',()=>record({kind:'Oli mesin',km:current}),'primary')
+  const actions=row(root)
+  btn(actions,'＋ Catat perawatan',()=>record({kind:'Servis berkala',km:current}),'primary')
+  btn(actions,'Atur nama motor',()=>settings())
+  const history=box(root,'Riwayat perawatan')
+  add(history,'p','Ban, aki, rem, lampu, oli gardan, servis, dan komponen lainnya.')
+  const filter=add(history,'select')
+  filter.setAttribute('aria-label','Filter kategori')
+  ;['Semua kategori',...categories,'Catat kilometer'].forEach(v=>add(filter,'option',v).value=v)
+  const list=add(history,'div')
+  function paintList(){
+   list.replaceChildren()
+   const shown=sorted(logs).filter(x=>filter.value==='Semua kategori'||x.kind===filter.value)
+   if(!shown.length)add(list,'p','Belum ada catatan.')
+   for(const x of shown){
+    const card=box(list)
+    const line=row(card)
+    add(line,'b',x.kind||'Catatan')
+    add(line,'small',fmt(x.date)+' · '+km(x.km))
+    if(x.part)add(card,'p','Komponen: '+x.part)
+    if(x.cost)add(card,'p','Biaya: '+rp(x.cost))
+    if(x.note)add(card,'p',x.note)
+    const controls=row(card)
+    btn(controls,'Edit',()=>record(x))
+    btn(controls,'Hapus',()=>{
+     if(!confirm('Hapus catatan ini?'))return
+     busy=true
+     remove('motorLog',x.id).then(()=>{
+      logs=logs.filter(v=>v.id!==x.id);oil=oil.filter(v=>v.id!==x.id);draw()
+     }).catch(e=>alert('Gagal menghapus. '+e.message)).finally(()=>busy=false)
+    },'danger')
+   }
   }
-  btn(card,last?'＋ Catat perawatan':'Isi riwayat terakhir',()=>record(kind))
- })
- if(!logs.length)return
- const years=[...new Set([today,...logs.map(x=>x.date)].map(x=>x.slice(0,4)))].sort().reverse()
- if(!years.includes(state.motorYear))state.motorYear=years[0]
- const line=row(root)
- add(line,'span','Tahun perawatan')
- const yr=add(line,'select')
- yr.setAttribute('aria-label','Tahun perawatan')
- for(const value of years)add(yr,'option',value).value=value
- yr.value=state.motorYear
- yr.onchange=()=>{state.motorYear=yr.value;state.yearOpen=true;redraw()}
- annual(root,state,state.motorYear,'Motor',kinds,prefix=>kinds.map(kind=>logs.filter(x=>x.kind===kind&&x.date.startsWith(prefix)).length))
- const hist=box(root,'Riwayat · '+bike.name)
- const span=periods(hist,state,ctx,redraw,['Semua','Bulanan'])
- const shown=logs.filter(x=>!span||span.includes(x.date))
- if(!shown.length)add(hist,'p','Belum ada catatan bulan ini.')
- for(const x of shown.slice().reverse()){
-  const r=row(hist);add(r,'span',fmt(x.date)+' · '+x.kind+' · '+km(x.km))
-  btn(r,'Edit',()=>record(x.kind,x));del(r,'motorLog',x.id,'Hapus catatan ini dan hitung ulang jadwal?')
-  if(x.note)add(hist,'p',x.note)
+  filter.onchange=paintList
+  paintList()
+  if(more)btn(history,'Muat riwayat berikutnya',loadMore)
  }
- })
+ function settings(){
+  form('Informasi motor',[
+   ['name','Nama motor (opsional)','text',config?.name||'Motor pribadi']
+  ],v=>{
+   const p=write('motor',vehicleId,{...config,...v,updatedAt:Date.now()})
+   p.then(()=>{config={...config,...v};draw()})
+   return p
+  })
+ }
+ function record(old={}){
+  const initial=old.kind==='Kilometer saja'?'Catat kilometer':old.kind||'Servis berkala'
+  form(old.id?'Edit catatan perawatan':'Catatan perawatan',[
+   ['kind','Kategori',categories.includes(initial)?categories:['Lainnya',...categories],initial],
+   ['date','Tanggal','date',old.date||today,'2000-01-01',today],
+   ['km','Kilometer (KM)','number',old.km??'',0,99999999],
+   ['part','Nama komponen (opsional)','text',old.part||''],
+   ['cost','Biaya (opsional)','number',old.cost??0,0,999999999],
+   ['note','Catatan (opsional)','textarea',old.note||'']
+  ],v=>{
+   if(!Number.isFinite(v.km)||v.km<0)throw Error('Masukkan kilometer yang benar.')
+   const item={...v,vehicle:vehicleId,created:old.created||Date.now()}
+   const key=old.id||id()
+   const p=write('motorLog',key,item)
+   p.then(()=>{
+    const next={...item,id:key}
+    logs=sorted([next,...logs.filter(x=>x.id!==key)])
+    oil=logs.filter(x=>x.kind==='Oli mesin')
+    draw()
+   })
+   return p
+  })
+ }
+ async function loadMore(){
+  if(busy||!cursor||!more)return
+  busy=true;status('Memuat riwayat…')
+  try{
+   const snap=await F.getDocs(F.query(logPath,F.orderBy('date','desc'),F.startAfter(cursor),F.limit(PAGE)))
+   if(!active())return
+   const rows=unpack(snap).filter(x=>!x.vehicle||x.vehicle===vehicleId)
+   logs=sorted([...logs,...rows.filter(x=>!logs.some(y=>y.id===x.id))])
+   oil=logs.filter(x=>x.kind==='Oli mesin')
+   cursor=snap.docs.at(-1)||cursor
+   more=snap.docs.length===PAGE
+   draw()
+  }catch(e){status('Gagal memuat riwayat · '+e.message)}
+  finally{busy=false}
+ }
+ async function load(){
+  status('Memuat data motor…')
+  try{
+   const [motorSnap,logSnap]=await Promise.all([
+    F.getDocs(F.query(path,F.limit(1))),
+    F.getDocs(F.query(logPath,F.orderBy('date','desc'),F.limit(PAGE)))
+   ])
+   if(!active())return
+   const motor=motorSnap.docs[0]
+   vehicleId=motor?.id||'utama';config=motor?.data()||{name:'Motor pribadi'}
+   cursor=logSnap.docs.at(-1)||null
+   more=logSnap.docs.length===PAGE
+   logs=sorted(unpack(logSnap).filter(x=>!x.vehicle||x.vehicle===vehicleId))
+   oil=logs.filter(x=>x.kind==='Oli mesin')
+   draw()
+  }catch(e){status('Gagal membaca data motor · '+e.message);root.replaceChildren();btn(root,'Coba lagi',load)}
+ }
+ load()
+ return ()=>{ /* Pembacaan satu kali; tidak ada realtime listener yang perlu dilepas. */ }
 }
